@@ -15,7 +15,7 @@ re-implementing the methods.
 paste a contingency table, get the map, the scree and the contributions. Your
 data never leaves the page.
 
-![facto-rs web app](web/screenshot.jpg)
+![facto-rs web app](https://raw.githubusercontent.com/HinBenjamin/facto-rs/main/web/screenshot.jpg)
 
 To run it locally (source in `web/`):
 

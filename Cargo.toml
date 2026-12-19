@@ -7,6 +7,7 @@ license = "MIT"
 repository = "https://github.com/HinBenjamin/facto-rs"
 keywords = ["statistics", "correspondence-analysis", "factor-analysis", "multivariate"]
 categories = ["science", "mathematics"]
+exclude = [".claude", ".github", "web", "benches"]
 
 [lib]
 name = "facto_rs"
@@ -24,7 +25,8 @@ wasm-bindgen = { version = "0.2.130", optional = true }
 matrixmultiply = { version = "0.3", features = ["threading"] }
 
 [features]
-python = ["dep:pyo3", "dep:numpy"]
+# abi3: one wheel per platform works on every Python >= 3.10
+python = ["dep:pyo3", "dep:numpy", "pyo3/abi3-py310"]
 wasm = ["dep:wasm-bindgen"]
 
 [dev-dependencies]

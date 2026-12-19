@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "facto-rs"
-version = "0.1.0"
+dynamic = ["version"]  # taken from Cargo.toml
 description = "Factor analysis (CA, and soon MCA, MFA) in Rust, validated against FactoMineR."
 readme = "README.md"
 requires-python = ">=3.10"

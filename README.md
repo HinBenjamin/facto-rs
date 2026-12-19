@@ -9,6 +9,19 @@ There was no correspondence analysis, MCA or MFA in the Rust ecosystem. One
 Rust core can serve Python, R and WebAssembly instead of every language
 re-implementing the methods.
 
+## Try it in your browser
+
+`web/` is a small app that runs facto-rs compiled to WebAssembly (87 KB):
+paste a contingency table, get the map, the scree and the contributions. Your
+data never leaves the page.
+
+![facto-rs web app](web/screenshot.jpg)
+
+```bash
+./web/build.sh                          # needs the wasm32 target and wasm-bindgen-cli
+python3 -m http.server -d web 8000      # then open http://localhost:8000
+```
+
 ## Fast
 
 Correspondence analysis on random contingency tables, best of several runs,

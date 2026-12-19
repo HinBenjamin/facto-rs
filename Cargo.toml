@@ -14,13 +14,18 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 nalgebra = "0.35"
-# multi-threaded matrix products in nalgebra (feature unification)
-matrixmultiply = { version = "0.3", features = ["threading"] }
 pyo3 = { version = "0.30", optional = true }
 numpy = { version = "0.30", optional = true }
+wasm-bindgen = { version = "0.2.130", optional = true }
+
+# Multi-threaded matrix products in nalgebra (feature unification); threads
+# are not available in the browser.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+matrixmultiply = { version = "0.3", features = ["threading"] }
 
 [features]
 python = ["dep:pyo3", "dep:numpy"]
+wasm = ["dep:wasm-bindgen"]
 
 [dev-dependencies]
 serde_json = "1"

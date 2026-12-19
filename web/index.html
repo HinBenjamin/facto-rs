@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>facto-rs · Correspondence analysis in your browser</title>
+<meta name="description" content="Run a correspondence analysis on your own table, in the browser, with Rust compiled to WebAssembly. Results match FactoMineR.">
+<style>
+  :root {
+    --bg: #f6f5f1; --surface: #ffffff; --ink: #1c1b19; --muted: #6d6a63; --line: #e4e1d9;
+    --row: #4338ca; --row-soft: #e0e7ff; --col: #e2553b; --col-soft: #fde4dd;
+    --accent: #1c1b19; --radius: 14px;
+    --shadow: 0 1px 2px rgb(28 27 25 / 4%), 0 8px 24px rgb(28 27 25 / 6%);
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121211; --surface: #1b1b1a; --ink: #f1efe9; --muted: #9b978e; --line: #2c2b29;
+      --row: #a5b4fc; --row-soft: #2b2d55; --col: #fb8f78; --col-soft: #4a2620; --accent: #f1efe9;
+      --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 25%);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 32px 24px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+  h1 { font-size: 30px; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 6px; font-weight: 650; }
+  h1 span { color: var(--muted); font-weight: 450; }
+  .lede { margin: 0; color: var(--muted); max-width: 640px; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge {
+    font-size: 12.5px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--muted); white-space: nowrap;
+  }
+  .badge b { color: var(--ink); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 340px 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
+  .card + .card { margin-top: 20px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 14px; font-weight: 600; }
+  textarea {
+    width: 100%; height: 300px; resize: vertical; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--bg); color: var(--ink); padding: 12px; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  textarea:focus, select:focus-visible, button:focus-visible, label.toggle:focus-within { outline: 2px solid var(--row); outline-offset: 2px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+  .row-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  button, .file {
+    font: inherit; font-size: 14px; border-radius: 10px; padding: 8px 14px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  }
+  button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+  button:hover, .file:hover { filter: brightness(0.97); }
+  .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .error { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--col-soft); color: var(--ink); font-size: 13.5px; }
+  .error:empty { display: none; }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .stat { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  .stat .v { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .scree { display: grid; gap: 7px; }
+  .scree > div { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 10px; font-size: 13px; }
+  .scree .bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+  .scree .bar i { display: block; height: 100%; background: var(--muted); opacity: 0.55; border-radius: 5px; }
+  .scree .on .bar i { opacity: 1; }
+  .scree .on .bar i { background: var(--row); }
+  .scree .pct { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 12px; }
+  .toolbar label { font-size: 13.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
+  select { font: inherit; font-size: 14px; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  label.toggle { cursor: pointer; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); user-select: none; }
+  label.toggle input { position: absolute; opacity: 0; }
+  label.toggle .dot { width: 9px; height: 9px; border-radius: 50%; }
+  label.toggle.rows .dot { background: var(--row); }
+  label.toggle.cols .dot { background: var(--col); border-radius: 2px; }
+  label.toggle:has(input:not(:checked)) { opacity: 0.45; }
+  .plot { position: relative; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { font: 12px ui-sans-serif, system-ui, sans-serif; fill: var(--ink); }
+  svg .axis { stroke: var(--line); stroke-width: 1; }
+  svg .zero { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.6; }
+  svg .axis-label { fill: var(--muted); font-size: 12px; }
+  svg .pt { cursor: pointer; transition: r 0.12s; }
+  svg .row-pt { fill: var(--row); }
+  svg .col-pt { fill: var(--col); }
+  svg .lbl { paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+  svg .lbl.col { font-weight: 600; }
+  .tip {
+    position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); padding: 8px 10px;
+    border-radius: 9px; font-size: 12.5px; line-height: 1.45; opacity: 0; transition: opacity 0.1s; white-space: nowrap;
+    font-variant-numeric: tabular-nums; transform: translate(-50%, calc(-100% - 12px));
+  }
+  .legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .tabs { display: inline-flex; background: var(--bg); border-radius: 10px; padding: 3px; margin-bottom: 14px; }
+  .tabs button { border: 0; background: none; padding: 6px 14px; border-radius: 8px; font-size: 13.5px; color: var(--muted); }
+  .tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  th { text-align: right; font-weight: 600; color: var(--muted); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td .cell { display: inline-grid; grid-template-columns: 56px 44px; align-items: center; gap: 8px; }
+  td .mini { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  td .mini i { display: block; height: 100%; border-radius: 3px; }
+  .rows-tab td .mini i { background: var(--row); }
+  .cols-tab td .mini i { background: var(--col); }
+  footer { margin-top: 32px; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+  footer a { color: inherit; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>facto-rs <span>· correspondence analysis</span></h1>
+      <p class="lede">Paste a contingency table and explore it. The analysis runs in your browser, in Rust compiled to WebAssembly: your data never leaves this page.</p>
+    </div>
+    <div class="badges">
+      <span class="badge">Computed in <b id="timing">–</b></span>
+      <span class="badge">Matches <b>FactoMineR</b> to 1e-8</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <aside>
+      <section class="card" aria-labelledby="data-title">
+        <h2 id="data-title">Your table</h2>
+        <label class="sr-only" for="csv">Contingency table as CSV</label>
+        <textarea id="csv" spellcheck="false"></textarea>
+        <p class="hint">First row: column names. First column: row names. Comma, semicolon or tab separated.</p>
+        <div class="row-actions">
+          <button class="primary" id="run">Analyse</button>
+          <label class="file">Upload CSV<input type="file" id="file" accept=".csv,.tsv,.txt"></label>
+          <button id="example">Example</button>
+        </div>
+        <div class="error" id="error" role="alert"></div>
+      </section>
+
+      <section class="card" aria-labelledby="summary-title">
+        <h2 id="summary-title">Summary</h2>
+        <div class="stats">
+          <div class="stat"><div class="k">Total inertia</div><div class="v" id="inertia">–</div></div>
+          <div class="stat"><div class="k">χ² (df)</div><div class="v" id="chi2">–</div></div>
+        </div>
+        <h2 style="margin-top:20px">Variance explained</h2>
+        <div class="scree" id="scree"></div>
+      </section>
+    </aside>
+
+    <main>
+      <section class="card" aria-labelledby="map-title">
+        <h2 id="map-title">Map</h2>
+        <div class="toolbar">
+          <label>Horizontal <select id="dimx"></select></label>
+          <label>Vertical <select id="dimy"></select></label>
+          <label class="toggle rows"><input type="checkbox" id="show-rows" checked><span class="dot"></span>Rows</label>
+          <label class="toggle cols"><input type="checkbox" id="show-cols" checked><span class="dot"></span>Columns</label>
+        </div>
+        <div class="plot">
+          <svg id="map" viewBox="0 0 760 560" role="img" aria-labelledby="map-title"></svg>
+          <div class="tip" id="tip"></div>
+        </div>
+        <div class="legend">Faded points are poorly represented on this plane (low cos²). Both axes use the same scale.</div>
+      </section>
+
+      <section class="card" aria-labelledby="details-title">
+        <h2 id="details-title">Details</h2>
+        <div class="tabs" role="tablist">
+          <button role="tab" id="tab-rows" aria-selected="true">Rows</button>
+          <button role="tab" id="tab-cols" aria-selected="false">Columns</button>
+        </div>
+        <div class="table-wrap" id="details"></div>
+      </section>
+    </main>
+  </div>
+
+  <footer>
+    <span><a href="https://github.com/HinBenjamin/facto-rs">facto-rs on GitHub</a></span>
+    <span>Same results as FactoMineR's <code>CA()</code>. The sign of an axis is arbitrary.</span>
+  </footer>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -138,3 +138,47 @@ mod python {
         Ok(())
     }
 }
+
+#[cfg(feature = "wasm")]
+mod wasm {
+    use nalgebra::DMatrix;
+    use wasm_bindgen::prelude::*;
+
+    /// Row-major flattening, the layout JavaScript code expects.
+    fn flat(m: &DMatrix<f64>) -> Vec<f64> {
+        m.transpose().as_slice().to_vec()
+    }
+
+    /// Result of [`ca`]; matrices come back row-major, `ncp` values per row.
+    #[wasm_bindgen]
+    pub struct CaResult(crate::Ca);
+
+    #[wasm_bindgen]
+    impl CaResult {
+        #[wasm_bindgen(getter)]
+        pub fn ncp(&self) -> usize { self.0.row_coord.ncols() }
+        #[wasm_bindgen(getter)]
+        pub fn eig(&self) -> Vec<f64> { self.0.eig.as_slice().to_vec() }
+        #[wasm_bindgen(getter, js_name = rowCoord)]
+        pub fn row_coord(&self) -> Vec<f64> { flat(&self.0.row_coord) }
+        #[wasm_bindgen(getter, js_name = rowContrib)]
+        pub fn row_contrib(&self) -> Vec<f64> { flat(&self.0.row_contrib) }
+        #[wasm_bindgen(getter, js_name = rowCos2)]
+        pub fn row_cos2(&self) -> Vec<f64> { flat(&self.0.row_cos2) }
+        #[wasm_bindgen(getter, js_name = colCoord)]
+        pub fn col_coord(&self) -> Vec<f64> { flat(&self.0.col_coord) }
+        #[wasm_bindgen(getter, js_name = colContrib)]
+        pub fn col_contrib(&self) -> Vec<f64> { flat(&self.0.col_contrib) }
+        #[wasm_bindgen(getter, js_name = colCos2)]
+        pub fn col_cos2(&self) -> Vec<f64> { flat(&self.0.col_cos2) }
+    }
+
+    /// Correspondence analysis of a row-major `n_rows` x `n_cols` table.
+    #[wasm_bindgen]
+    pub fn ca(table: &[f64], n_rows: usize, n_cols: usize, ncp: usize) -> Result<CaResult, String> {
+        if table.len() != n_rows * n_cols {
+            return Err(format!("expected {} values, got {}", n_rows * n_cols, table.len()));
+        }
+        crate::ca(&DMatrix::from_row_slice(n_rows, n_cols, table), ncp).map(CaResult)
+    }
+}

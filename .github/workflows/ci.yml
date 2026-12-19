@@ -16,10 +16,19 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-      - run: cargo clippy --all-targets --features python -- -D warnings
+      - run: cargo clippy --all-targets --features python,wasm -- -D warnings
       - run: cargo test
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
       - run: pip install . pytest
       - run: pytest tests/test_python.py
+
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: cargo build --release --lib --target wasm32-unknown-unknown --features wasm

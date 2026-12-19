@@ -11,11 +11,13 @@ re-implementing the methods.
 
 ## Try it in your browser
 
-`web/` is a small app that runs facto-rs compiled to WebAssembly (87 KB):
+**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** runs facto-rs compiled to WebAssembly (87 KB):
 paste a contingency table, get the map, the scree and the contributions. Your
 data never leaves the page.
 
 ![facto-rs web app](web/screenshot.jpg)
+
+To run it locally (source in `web/`):
 
 ```bash
 ./web/build.sh                          # needs the wasm32 target and wasm-bindgen-cli

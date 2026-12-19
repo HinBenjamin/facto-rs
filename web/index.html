@@ -112,68 +112,85 @@
   footer { margin-top: 32px; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
   footer a { color: inherit; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .lang { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+  .lang button { border: 0; border-radius: 0; padding: 5px 11px; font-size: 12.5px; color: var(--muted); background: none; }
+  .lang button[aria-pressed="true"] { background: var(--accent); color: var(--bg); font-weight: 600; }
+  .exports { display: inline-flex; gap: 6px; }
+  .exports button { font-size: 13px; padding: 6px 11px; }
+  aside .exports { margin-top: 16px; }
+  .push { margin-left: auto; }
+  .row-actions button, .row-actions .file { padding: 8px 12px; }
+  .card .toolbar .tabs { margin-bottom: 0; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div>
-      <h1>facto-rs <span>· correspondence analysis</span></h1>
-      <p class="lede">Paste a contingency table and explore it. The analysis runs in your browser, in Rust compiled to WebAssembly: your data never leaves this page.</p>
+      <h1>facto-rs <span data-i18n="subtitle">· correspondence analysis</span></h1>
+      <p class="lede" data-i18n="lede">Paste a contingency table and explore it. The analysis runs in your browser, in Rust compiled to WebAssembly: your data never leaves this page.</p>
     </div>
     <div class="badges">
-      <span class="badge">Computed in <b id="timing">–</b></span>
-      <span class="badge">Matches <b>FactoMineR</b> to 1e-8</span>
+      <span class="badge"><span data-i18n="computedIn">Computed in</span> <b id="timing">–</b></span>
+      <span class="badge" data-i18n-html="matches">Matches <b>FactoMineR</b> to 1e-8</span>
+      <span class="lang" role="group" aria-label="Language / Langue">
+        <button type="button" data-lang="en">EN</button><button type="button" data-lang="fr">FR</button>
+      </span>
     </div>
   </header>
 
   <div class="grid">
     <aside>
       <section class="card" aria-labelledby="data-title">
-        <h2 id="data-title">Your table</h2>
-        <label class="sr-only" for="csv">Contingency table as CSV</label>
+        <h2 id="data-title" data-i18n="yourTable">Your table</h2>
+        <label class="sr-only" for="csv" data-i18n="csvLabel">Contingency table as CSV</label>
         <textarea id="csv" spellcheck="false"></textarea>
-        <p class="hint">First row: column names. First column: row names. Comma, semicolon or tab separated.</p>
+        <p class="hint" data-i18n="hint">First row: column names. First column: row names. Comma, semicolon or tab separated.</p>
         <div class="row-actions">
-          <button class="primary" id="run">Analyse</button>
-          <label class="file">Upload CSV<input type="file" id="file" accept=".csv,.tsv,.txt"></label>
-          <button id="example">Example</button>
+          <button class="primary" id="run" data-i18n="analyse">Analyse</button>
+          <label class="file"><span data-i18n="upload">Upload CSV</span><input type="file" id="file" accept=".csv,.tsv,.txt"></label>
+          <button id="example" data-i18n="example">Example</button>
         </div>
         <div class="error" id="error" role="alert"></div>
       </section>
 
       <section class="card" aria-labelledby="summary-title">
-        <h2 id="summary-title">Summary</h2>
+        <h2 id="summary-title" data-i18n="summary">Summary</h2>
         <div class="stats">
-          <div class="stat"><div class="k">Total inertia</div><div class="v" id="inertia">–</div></div>
-          <div class="stat"><div class="k">χ² (df)</div><div class="v" id="chi2">–</div></div>
+          <div class="stat"><div class="k" data-i18n="inertia">Total inertia</div><div class="v" id="inertia">–</div></div>
+          <div class="stat"><div class="k" data-i18n="chi2">χ² (df)</div><div class="v" id="chi2">–</div></div>
         </div>
-        <h2 style="margin-top:20px">Variance explained</h2>
+        <h2 style="margin-top:20px" data-i18n="variance">Variance explained</h2>
         <div class="scree" id="scree"></div>
+        <div class="exports"><button id="export-eig" data-i18n="exportEig">Eigenvalues (CSV)</button></div>
       </section>
     </aside>
 
     <main>
       <section class="card" aria-labelledby="map-title">
-        <h2 id="map-title">Map</h2>
+        <h2 id="map-title" data-i18n="map">Map</h2>
         <div class="toolbar">
-          <label>Horizontal <select id="dimx"></select></label>
-          <label>Vertical <select id="dimy"></select></label>
-          <label class="toggle rows"><input type="checkbox" id="show-rows" checked><span class="dot"></span>Rows</label>
-          <label class="toggle cols"><input type="checkbox" id="show-cols" checked><span class="dot"></span>Columns</label>
+          <label><span data-i18n="horizontal">Horizontal</span> <select id="dimx"></select></label>
+          <label><span data-i18n="vertical">Vertical</span> <select id="dimy"></select></label>
+          <label class="toggle rows"><input type="checkbox" id="show-rows" checked><span class="dot"></span><span data-i18n="rows">Rows</span></label>
+          <label class="toggle cols"><input type="checkbox" id="show-cols" checked><span class="dot"></span><span data-i18n="columns">Columns</span></label>
+          <span class="exports push"><button id="export-svg">SVG</button><button id="export-png">PNG</button></span>
         </div>
         <div class="plot">
           <svg id="map" viewBox="0 0 760 560" role="img" aria-labelledby="map-title"></svg>
           <div class="tip" id="tip"></div>
         </div>
-        <div class="legend">Faded points are poorly represented on this plane (low cos²). Both axes use the same scale.</div>
+        <div class="legend" data-i18n="legend">Faded points are poorly represented on this plane (low cos²). Both axes use the same scale.</div>
       </section>
 
       <section class="card" aria-labelledby="details-title">
-        <h2 id="details-title">Details</h2>
-        <div class="tabs" role="tablist">
-          <button role="tab" id="tab-rows" aria-selected="true">Rows</button>
-          <button role="tab" id="tab-cols" aria-selected="false">Columns</button>
+        <h2 id="details-title" data-i18n="details">Details</h2>
+        <div class="toolbar">
+          <div class="tabs" role="tablist">
+            <button role="tab" id="tab-rows" aria-selected="true" data-i18n="rows">Rows</button>
+            <button role="tab" id="tab-cols" aria-selected="false" data-i18n="columns">Columns</button>
+          </div>
+          <span class="exports push"><button id="export-results" data-i18n="exportResults">All results (CSV)</button></span>
         </div>
         <div class="table-wrap" id="details"></div>
       </section>
@@ -181,8 +198,8 @@
   </div>
 
   <footer>
-    <span><a href="https://github.com/HinBenjamin/facto-rs">facto-rs on GitHub</a></span>
-    <span>Same results as FactoMineR's <code>CA()</code>. The sign of an axis is arbitrary.</span>
+    <span><a href="https://github.com/HinBenjamin/facto-rs" data-i18n="github">facto-rs on GitHub</a></span>
+    <span data-i18n-html="footerNote">Same results as FactoMineR's <code>CA()</code>. The sign of an axis is arbitrary.</span>
   </footer>
 </div>
 <script type="module" src="app.js"></script>

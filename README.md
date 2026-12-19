@@ -12,7 +12,8 @@ re-implementing the methods.
 ## Try it in your browser
 
 **[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** runs facto-rs compiled to WebAssembly (87 KB):
-paste a contingency table, get the map, the scree and the contributions. Your
+paste a contingency table, get the map, the scree and the contributions, then
+export the map (SVG, PNG) and the results (CSV). In English or French. Your
 data never leaves the page.
 
 ![facto-rs web app](https://raw.githubusercontent.com/HinBenjamin/facto-rs/main/web/screenshot.jpg)

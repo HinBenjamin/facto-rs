@@ -9,6 +9,30 @@ There was no correspondence analysis, MCA or MFA in the Rust ecosystem. One
 Rust core can serve Python, R and WebAssembly instead of every language
 re-implementing the methods.
 
+## Fast
+
+Correspondence analysis on random contingency tables, best of several runs,
+called from Python (facto-rs, prince) or R (FactoMineR):
+
+| Table | facto-rs | [prince](https://github.com/MaxHalford/prince) 0.24 | FactoMineR 2.18 | vs prince | vs FactoMineR |
+|---|---:|---:|---:|---:|---:|
+| 50 × 10 | **0.01 ms** | 2.9 ms | < 1 ms | **~200×** | — |
+| 500 × 50 | **0.46 ms** | 4.3 ms | 8 ms | **~9×** | **~17×** |
+| 5 000 × 200 | **24 ms** | 45 ms | 199 ms | **~2×** | **~8×** |
+| 20 000 × 500 | **0.3 s** | 0.4 s | 2.9 s | **~1.3×** | **~9×** |
+
+The gain is largest on the tables CA is usually run on (up to a few hundred
+rows), where prince's pandas overhead dominates. On very large tables, both
+spend their time in the same matrix products and the gap narrows.
+
+How it was measured: Apple M1 (8 cores), macOS. facto-rs computes everything
+FactoMineR's `CA()` returns (coordinates, contributions, cos²); prince is timed
+on `fit` + coordinates + cos², so it does less work. FactoMineR is timed with
+`system.time`, which cannot measure under 1 ms. Reproduce with
+`python benches/bench.py` and `Rscript benches/bench_factominer.R`.
+
+## Methods
+
 | Method | Status |
 |---|---|
 | CA — correspondence analysis | ✅ |

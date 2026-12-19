@@ -14,6 +14,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 nalgebra = "0.35"
+# multi-threaded matrix products in nalgebra (feature unification)
+matrixmultiply = { version = "0.3", features = ["threading"] }
 pyo3 = { version = "0.30", optional = true }
 numpy = { version = "0.30", optional = true }
 

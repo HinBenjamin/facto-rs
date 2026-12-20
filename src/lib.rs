@@ -1,6 +1,6 @@
 //! Factor analysis in Rust, validated against R's FactoMineR.
 //!
-//! Only correspondence analysis ([`ca`]) for now.
+//! Correspondence analysis ([`ca`]) and principal component analysis ([`pca`]).
 
 use nalgebra::{DMatrix, DVector, SymmetricEigen};
 
@@ -83,6 +83,76 @@ pub fn ca(table: &DMatrix<f64>, ncp: usize) -> Result<Ca, String> {
     Ok(Ca { eig, row_coord, row_contrib, row_cos2, col_coord, col_contrib, col_cos2 })
 }
 
+/// Result of a principal component analysis, laid out like FactoMineR's `PCA()`.
+///
+/// As for [`Ca`], the sign of each dimension is arbitrary.
+#[derive(Debug, Clone)]
+pub struct Pca {
+    /// Eigenvalues of every dimension, largest first.
+    pub eig: DVector<f64>,
+    pub ind_coord: DMatrix<f64>,
+    /// Contributions to each dimension, in percent.
+    pub ind_contrib: DMatrix<f64>,
+    pub ind_cos2: DMatrix<f64>,
+    pub var_coord: DMatrix<f64>,
+    /// Correlation of each variable with each dimension (equals `var_coord` when scaled).
+    pub var_cor: DMatrix<f64>,
+    pub var_contrib: DMatrix<f64>,
+    pub var_cos2: DMatrix<f64>,
+}
+
+/// Principal component analysis of `data` (individuals in rows, variables in
+/// columns), keeping `ncp` dimensions. With `scale`, variables are standardised
+/// first (FactoMineR's default `scale.unit = TRUE`).
+///
+/// The data must be at least 2x2, finite, with no constant column. Individuals
+/// all weigh the same; standard deviations divide by n, as in FactoMineR.
+pub fn pca(data: &DMatrix<f64>, scale: bool, ncp: usize) -> Result<Pca, String> {
+    let (n, p) = data.shape();
+    if n < 2 || p < 2 {
+        return Err(format!("table must be at least 2x2, got {n}x{p}"));
+    }
+    if data.iter().any(|x| !x.is_finite()) {
+        return Err("table must contain finite values".into());
+    }
+    if let Some(j) = (0..p).position(|j| data.column(j).max() == data.column(j).min()) {
+        return Err(format!("column {j} is constant"));
+    }
+    let nf = n as f64;
+    let mean = data.row_mean();
+    let mut z = DMatrix::from_fn(n, p, |i, j| data[(i, j)] - mean[j]);
+    let sd: Vec<f64> = (0..p).map(|j| (z.column(j).norm_squared() / nf).sqrt()).collect();
+    if scale {
+        for (mut col, &s) in z.column_iter_mut().zip(&sd) {
+            col.unscale_mut(s);
+        }
+    }
+    // Weighting individuals by 1/n turns the covariance matrix into yᵀy.
+    let y = &z / nf.sqrt();
+    let k = (n - 1).min(p);
+    let ncp = ncp.min(k);
+    let (eig, ind_coord, var_coord) = if n >= p {
+        let (eig, v) = gram_axes(&y, ncp);
+        let var = DMatrix::from_fn(p, ncp, |j, d| v[(j, d)] * eig[d].max(0.0).sqrt());
+        (eig, &z * &v, var)
+    } else {
+        let (eig, u) = gram_axes(&y.transpose(), ncp);
+        let ind = DMatrix::from_fn(n, ncp, |i, d| u[(i, d)] * (nf * eig[d].max(0.0)).sqrt());
+        (eig, ind, y.transpose() * &u)
+    };
+    let eig = eig.rows(0, k).into_owned();
+
+    let ind_dist2: Vec<f64> = (0..n).map(|i| z.row(i).norm_squared()).collect();
+    let var_sd: Vec<f64> = if scale { vec![1.0; p] } else { sd };
+    let ind_contrib = DMatrix::from_fn(n, ncp, |i, d| 100.0 * ind_coord[(i, d)].powi(2) / (nf * eig[d]));
+    let ind_cos2 = DMatrix::from_fn(n, ncp, |i, d| ind_coord[(i, d)].powi(2) / ind_dist2[i]);
+    let var_contrib = DMatrix::from_fn(p, ncp, |j, d| 100.0 * var_coord[(j, d)].powi(2) / eig[d]);
+    let var_cor = DMatrix::from_fn(p, ncp, |j, d| var_coord[(j, d)] / var_sd[j]);
+    let var_cos2 = var_cor.map(|r| r * r);
+
+    Ok(Pca { eig, ind_coord, ind_contrib, ind_cos2, var_coord, var_cor, var_contrib, var_cos2 })
+}
+
 /// Eigenvalues of `sᵀs` (largest first, all of them) and its first `ncp` eigenvectors.
 fn gram_axes(s: &DMatrix<f64>, ncp: usize) -> (DVector<f64>, DMatrix<f64>) {
     let e = SymmetricEigen::new(s.transpose() * s);
@@ -117,23 +187,64 @@ mod python {
         table: PyArrayLike2<'py, f64, AllowTypeChange>,
         ncp: usize,
     ) -> PyResult<Bound<'py, PyDict>> {
-        let a = table.as_array();
-        let m = DMatrix::from_fn(a.nrows(), a.ncols(), |i, j| a[[i, j]]);
-        let res = crate::ca(&m, ncp).map_err(PyValueError::new_err)?;
+        let res = crate::ca(&to_matrix(&table), ncp).map_err(PyValueError::new_err)?;
+        to_dict(py, &res.eig, &[
+            ("row_coord", &res.row_coord),
+            ("row_contrib", &res.row_contrib),
+            ("row_cos2", &res.row_cos2),
+            ("col_coord", &res.col_coord),
+            ("col_contrib", &res.col_contrib),
+            ("col_cos2", &res.col_cos2),
+        ])
+    }
+
+    /// Principal component analysis (individuals in rows, variables in columns).
+    ///
+    /// With `scale=True` (the default, as in FactoMineR) variables are
+    /// standardised. Returns a dict of numpy arrays: eig, ind_coord,
+    /// ind_contrib, ind_cos2, var_coord, var_cor, var_contrib, var_cos2.
+    #[pyfunction]
+    #[pyo3(signature = (data, scale = true, ncp = 5))]
+    fn pca<'py>(
+        py: Python<'py>,
+        data: PyArrayLike2<'py, f64, AllowTypeChange>,
+        scale: bool,
+        ncp: usize,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let res = crate::pca(&to_matrix(&data), scale, ncp).map_err(PyValueError::new_err)?;
+        to_dict(py, &res.eig, &[
+            ("ind_coord", &res.ind_coord),
+            ("ind_contrib", &res.ind_contrib),
+            ("ind_cos2", &res.ind_cos2),
+            ("var_coord", &res.var_coord),
+            ("var_cor", &res.var_cor),
+            ("var_contrib", &res.var_contrib),
+            ("var_cos2", &res.var_cos2),
+        ])
+    }
+
+    fn to_matrix(a: &PyArrayLike2<'_, f64, AllowTypeChange>) -> DMatrix<f64> {
+        let a = a.as_array();
+        DMatrix::from_fn(a.nrows(), a.ncols(), |i, j| a[[i, j]])
+    }
+
+    fn to_dict<'py>(
+        py: Python<'py>,
+        eig: &nalgebra::DVector<f64>,
+        matrices: &[(&str, &DMatrix<f64>)],
+    ) -> PyResult<Bound<'py, PyDict>> {
         let out = PyDict::new(py);
-        out.set_item("eig", PyArray1::from_slice(py, res.eig.as_slice()))?;
-        out.set_item("row_coord", to_numpy(py, &res.row_coord))?;
-        out.set_item("row_contrib", to_numpy(py, &res.row_contrib))?;
-        out.set_item("row_cos2", to_numpy(py, &res.row_cos2))?;
-        out.set_item("col_coord", to_numpy(py, &res.col_coord))?;
-        out.set_item("col_contrib", to_numpy(py, &res.col_contrib))?;
-        out.set_item("col_cos2", to_numpy(py, &res.col_cos2))?;
+        out.set_item("eig", PyArray1::from_slice(py, eig.as_slice()))?;
+        for (name, m) in matrices {
+            out.set_item(*name, to_numpy(py, m))?;
+        }
         Ok(out)
     }
 
     #[pymodule]
     fn facto_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
         m.add_function(wrap_pyfunction!(ca, m)?)?;
+        m.add_function(wrap_pyfunction!(pca, m)?)?;
         m.add("__version__", env!("CARGO_PKG_VERSION"))?;
         Ok(())
     }
@@ -173,12 +284,48 @@ mod wasm {
         pub fn col_cos2(&self) -> Vec<f64> { flat(&self.0.col_cos2) }
     }
 
-    /// Correspondence analysis of a row-major `n_rows` x `n_cols` table.
-    #[wasm_bindgen]
-    pub fn ca(table: &[f64], n_rows: usize, n_cols: usize, ncp: usize) -> Result<CaResult, String> {
+    fn from_rows(table: &[f64], n_rows: usize, n_cols: usize) -> Result<DMatrix<f64>, String> {
         if table.len() != n_rows * n_cols {
             return Err(format!("expected {} values, got {}", n_rows * n_cols, table.len()));
         }
-        crate::ca(&DMatrix::from_row_slice(n_rows, n_cols, table), ncp).map(CaResult)
+        Ok(DMatrix::from_row_slice(n_rows, n_cols, table))
+    }
+
+    /// Correspondence analysis of a row-major `n_rows` x `n_cols` table.
+    #[wasm_bindgen]
+    pub fn ca(table: &[f64], n_rows: usize, n_cols: usize, ncp: usize) -> Result<CaResult, String> {
+        crate::ca(&from_rows(table, n_rows, n_cols)?, ncp).map(CaResult)
+    }
+
+    /// Result of [`pca`]; matrices come back row-major, `ncp` values per row.
+    #[wasm_bindgen]
+    pub struct PcaResult(crate::Pca);
+
+    #[wasm_bindgen]
+    impl PcaResult {
+        #[wasm_bindgen(getter)]
+        pub fn ncp(&self) -> usize { self.0.ind_coord.ncols() }
+        #[wasm_bindgen(getter)]
+        pub fn eig(&self) -> Vec<f64> { self.0.eig.as_slice().to_vec() }
+        #[wasm_bindgen(getter, js_name = indCoord)]
+        pub fn ind_coord(&self) -> Vec<f64> { flat(&self.0.ind_coord) }
+        #[wasm_bindgen(getter, js_name = indContrib)]
+        pub fn ind_contrib(&self) -> Vec<f64> { flat(&self.0.ind_contrib) }
+        #[wasm_bindgen(getter, js_name = indCos2)]
+        pub fn ind_cos2(&self) -> Vec<f64> { flat(&self.0.ind_cos2) }
+        #[wasm_bindgen(getter, js_name = varCoord)]
+        pub fn var_coord(&self) -> Vec<f64> { flat(&self.0.var_coord) }
+        #[wasm_bindgen(getter, js_name = varCor)]
+        pub fn var_cor(&self) -> Vec<f64> { flat(&self.0.var_cor) }
+        #[wasm_bindgen(getter, js_name = varContrib)]
+        pub fn var_contrib(&self) -> Vec<f64> { flat(&self.0.var_contrib) }
+        #[wasm_bindgen(getter, js_name = varCos2)]
+        pub fn var_cos2(&self) -> Vec<f64> { flat(&self.0.var_cos2) }
+    }
+
+    /// Principal component analysis of a row-major `n_rows` x `n_cols` table.
+    #[wasm_bindgen]
+    pub fn pca(data: &[f64], n_rows: usize, n_cols: usize, scale: bool, ncp: usize) -> Result<PcaResult, String> {
+        crate::pca(&from_rows(data, n_rows, n_cols)?, scale, ncp).map(PcaResult)
     }
 }

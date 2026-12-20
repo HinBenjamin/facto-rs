@@ -6,7 +6,9 @@ import pytest
 
 import facto_rs
 
-REF = json.loads((Path(__file__).parent / "data" / "children_ca.json").read_text())
+DATA = Path(__file__).parent / "data"
+REF = json.loads((DATA / "children_ca.json").read_text())
+PCA_REF = json.loads((DATA / "decathlon_pca.json").read_text())
 
 
 def align(got, want):
@@ -27,3 +29,22 @@ def test_matches_factominer():
 def test_bad_table_raises_value_error():
     with pytest.raises(ValueError, match="row 1"):
         facto_rs.ca(np.array([[1, 2], [0, 0], [3, 4]]))
+
+
+@pytest.mark.parametrize("case", ["scaled", "unscaled", "wide"])
+def test_pca_matches_factominer(case):
+    ref = PCA_REF[case]
+    res = facto_rs.pca(np.array(ref["table"]), scale=ref["scale"], ncp=50)
+    np.testing.assert_allclose(res["eig"], ref["eig"], rtol=1e-8)
+    want = np.array(ref["ind_coord"])
+    sign = np.sign(np.sum(res["ind_coord"] * want, axis=0))  # one sign per dimension
+    np.testing.assert_allclose(res["ind_coord"] * sign, want, rtol=1e-8, atol=1e-8)
+    for key in ("var_coord", "var_cor"):
+        np.testing.assert_allclose(res[key] * sign, ref[key], rtol=1e-8, atol=1e-8)
+    for key in ("ind_contrib", "ind_cos2", "var_contrib", "var_cos2"):
+        np.testing.assert_allclose(res[key], ref[key], rtol=1e-8, atol=1e-8)
+
+
+def test_pca_constant_column_raises_value_error():
+    with pytest.raises(ValueError, match="column 1 is constant"):
+        facto_rs.pca([[1, 5], [2, 5], [3, 5]])

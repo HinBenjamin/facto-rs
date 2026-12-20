@@ -11,7 +11,7 @@ re-implementing the methods.
 
 ## Try it in your browser
 
-**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** runs facto-rs compiled to WebAssembly (87 KB):
+**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** runs facto-rs compiled to WebAssembly (100 KB):
 paste a contingency table, get the map, the scree and the contributions, then
 export the map (SVG, PNG) and the results (CSV). In English or French. Your
 data never leaves the page.
@@ -52,6 +52,7 @@ on `fit` + coordinates + cos², so it does less work. FactoMineR is timed with
 | Method | Status |
 |---|---|
 | CA — correspondence analysis | ✅ |
+| PCA — principal component analysis, standardised or not | ✅ |
 | Supplementary rows / columns | planned |
 | MCA — multiple correspondence analysis | planned |
 | MFA — multiple factor analysis | planned |
@@ -68,6 +69,9 @@ import facto_rs
 res = facto_rs.ca(table, ncp=5)   # any 2-D array-like of counts (numpy, list, DataFrame.values)
 res["eig"]           # eigenvalues of every dimension
 res["row_coord"]     # also row_contrib (%), row_cos2, col_coord, col_contrib, col_cos2
+
+res = facto_rs.pca(data, scale=True, ncp=5)   # individuals in rows, variables in columns
+res["ind_coord"]     # also ind_contrib, ind_cos2, var_coord, var_cor, var_contrib, var_cos2
 ```
 
 ## Rust
@@ -79,12 +83,17 @@ use nalgebra::DMatrix;
 let table = DMatrix::from_row_slice(2, 3, &[10.0, 20.0, 30.0, 30.0, 20.0, 10.0]);
 let res = ca(&table, 5)?;
 println!("{}", res.row_coord);
+
+let res = facto_rs::pca(&table, true, 5)?;   // true: standardise the variables
+println!("{}", res.var_cor);
 ```
 
 ## Same results as FactoMineR
 
 The tests compare every output of `CA()` (eigenvalues, coordinates,
-contributions, cos²) on FactoMineR's `children` data, to 1e-8. As with any
+contributions, cos²) on FactoMineR's `children` data, and every output of
+`PCA()` on its `decathlon` data (standardised, unstandardised, and with fewer
+rows than columns), to 1e-8. As with any
 SVD-based method, the sign of a dimension is arbitrary and may be flipped
 compared to FactoMineR.
 

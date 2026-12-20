@@ -25,6 +25,7 @@ const STRINGS = {
     ignored: (n) => `${n} ignored (missing values)`,
     exportEig: "Eigenvalues (CSV)", exportResults: "All results (CSV)",
     variables: "Variables",
+    dataTable: "Data",
     varsHint: (n, p) => `${n} rows, ${p} variables.`,
     use: "Role", role_active: "Active", role_sup: "Supp.", role_off: "—", supTag: "supp.", variable: "Variable", type: "Type", missingCol: "Missing",
     mean: "Mean", sd: "SD", min: "Min", median: "Median", max: "Max",
@@ -83,6 +84,7 @@ const STRINGS = {
     ignored: (n) => `${n} ignoré${n > 1 ? "s" : ""} (valeurs manquantes)`,
     exportEig: "Valeurs propres (CSV)", exportResults: "Tous les résultats (CSV)",
     variables: "Variables",
+    dataTable: "Données",
     varsHint: (n, p) => `${n} lignes, ${p} variables.`,
     use: "Rôle", role_active: "Active", role_sup: "Suppl.", role_off: "—", supTag: "suppl.", variable: "Variable", type: "Type", missingCol: "Manquants",
     mean: "Moyenne", sd: "Écart-type", min: "Min", median: "Médiane", max: "Max",
@@ -478,6 +480,7 @@ function renderVariables() {
   if (!data) {
     $("vars").replaceChildren();
     $("vars-hint").textContent = "";
+    $("data-table").replaceChildren();
     return;
   }
   const head = `<tr><th>${t("use")}</th><th>${t("variable")}</th><th>${t("type")}</th><th>${t("missingCol")}</th>${
@@ -496,6 +499,21 @@ function renderVariables() {
   }).join("");
   $("vars").innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
   $("vars-hint").textContent = t("varsHint", data.names.length, data.vars.length);
+  renderData();
+}
+
+/** The imported data as a table, easier to read than the CSV; supplementary columns in teal. */
+function renderData() {
+  const sup = data.vars.map((_, j) => roleOf(j) === "sup");
+  const head = `<tr><th></th>${data.vars.map((v, j) => `<th class="${sup[j] ? "sup" : ""}">${escapeHtml(v.name)}</th>`).join("")}</tr>`;
+  const cell = (v, i) => {
+    const x = v.values[i];
+    if (x === null) return `<td class="na">NA</td>`;
+    // Every digit the file had: this is the data, not a summary.
+    return v.type === "num" ? `<td>${x.toLocaleString(lang, { maximumFractionDigits: 12 })}</td>` : `<td class="txt">${escapeHtml(x)}</td>`;
+  };
+  const body = data.names.map((name, i) => `<tr><th>${escapeHtml(name)}</th>${data.vars.map((v) => cell(v, i)).join("")}</tr>`).join("");
+  $("data-table").innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
 }
 
 function levelsText(levels) {

@@ -104,6 +104,14 @@
   .tabs button { border: 0; background: none; padding: 6px 14px; border-radius: 8px; font-size: 13.5px; color: var(--muted); }
   .tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); font-weight: 600; }
   .table-wrap { overflow-x: auto; }
+  /* Data preview: scrolls inside the card, header row and row names stay in view. */
+  .data-table { max-height: 380px; overflow: auto; }
+  .data-table thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+  .data-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--surface); text-align: left; font-weight: 500; }
+  .data-table thead th:first-child { left: 0; z-index: 3; }
+  .data-table th.sup { color: var(--sup); font-style: italic; }
+  .data-table td.txt { text-align: left; }
+  .data-table td.na { color: var(--muted); font-style: italic; }
   table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
   th { text-align: right; font-weight: 600; color: var(--muted); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
@@ -229,6 +237,11 @@
         <h2 id="vars-title" data-i18n="variables"></h2>
         <p class="hint vars-hint" id="vars-hint"></p>
         <div class="table-wrap" id="vars"></div>
+      </section>
+
+      <section class="card" aria-labelledby="data-table-title">
+        <h2 id="data-table-title" data-i18n="dataTable"></h2>
+        <div class="table-wrap data-table" id="data-table"></div>
       </section>
 
       <section class="card" aria-labelledby="map-title">

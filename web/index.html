@@ -8,7 +8,7 @@
 <style>
   :root {
     --bg: #f6f5f1; --surface: #ffffff; --ink: #1c1b19; --muted: #6d6a63; --line: #e4e1d9;
-    --row: #4338ca; --row-soft: #e0e7ff; --col: #e2553b; --col-soft: #fde4dd;
+    --row: #4338ca; --row-soft: #e0e7ff; --col: #e2553b; --col-soft: #fde4dd; --sup: #0f8a68;
     --accent: #1c1b19; --radius: 14px;
     --shadow: 0 1px 2px rgb(28 27 25 / 4%), 0 8px 24px rgb(28 27 25 / 6%);
     color-scheme: light dark;
@@ -16,7 +16,7 @@
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #121211; --surface: #1b1b1a; --ink: #f1efe9; --muted: #9b978e; --line: #2c2b29;
-      --row: #a5b4fc; --row-soft: #2b2d55; --col: #fb8f78; --col-soft: #4a2620; --accent: #f1efe9;
+      --row: #a5b4fc; --row-soft: #2b2d55; --col: #fb8f78; --col-soft: #4a2620; --sup: #4fd1a5; --accent: #f1efe9;
       --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 25%);
     }
   }
@@ -90,6 +90,10 @@
   svg .col-pt { fill: var(--col); }
   svg .lbl { paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
   svg .lbl.col { font-weight: 600; }
+  /* Supplementary elements: teal, hollow, italic. */
+  svg .sup-pt { fill: var(--surface); stroke: var(--sup); stroke-width: 2; }
+  svg .lbl.sup { fill: var(--sup); font-style: italic; }
+  .tag { margin-left: 6px; font-size: 11px; color: var(--sup); font-style: italic; }
   .tip {
     position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); padding: 8px 10px;
     border-radius: 9px; font-size: 12.5px; line-height: 1.45; opacity: 0; transition: opacity 0.1s; white-space: nowrap;
@@ -131,16 +135,20 @@
   label.check { justify-content: start; color: var(--ink); cursor: pointer; }
   #example { padding: 8px 10px; border-radius: 10px; }
   .vars-hint { margin: -6px 0 12px; }
-  #vars td:first-child, #vars th:first-child { width: 28px; padding-right: 0; }
+  #vars td:first-child, #vars th:first-child { width: 76px; padding-right: 0; text-align: left; }
+  #vars select { font: inherit; font-size: 12px; padding: 2px 4px; }
   #vars td:nth-child(2), #vars th:nth-child(2), #vars td:nth-child(3), #vars th:nth-child(3) { text-align: left; }
   #vars td.levels { text-align: left; color: var(--muted); white-space: normal; }
   #vars tr.off td:not(:first-child) { opacity: 0.45; }
+  #vars tr.sup td:nth-child(2) { color: var(--sup); font-style: italic; }
   .type { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--row-soft); color: var(--ink); }
   .type.qual { background: var(--col-soft); }
   .circle-plot { max-width: 560px; margin: 0 auto; }
   svg .unit { fill: none; stroke: var(--muted); stroke-width: 1; opacity: 0.6; }
   svg .arrow { stroke: var(--col); stroke-width: 1.6; }
   svg .arrow-head { fill: var(--col); }
+  svg .arrow.sup { stroke: var(--sup); stroke-dasharray: 5 4; }
+  svg .arrow-head.sup { fill: var(--sup); }
   svg .key { fill: var(--muted); font-size: 12px; }
   body:not(.pca) .only-pca, body:not(.ca) .only-ca, body.pca .no-pca, body.ca .no-ca, [hidden] { display: none !important; }
 </style>
@@ -240,7 +248,7 @@
         <div class="legend" id="legend"></div>
       </section>
 
-      <section class="card only-pca" aria-labelledby="circle-title">
+      <section class="card" id="circle-card" aria-labelledby="circle-title" hidden>
         <h2 id="circle-title" data-i18n="circle"></h2>
         <div class="toolbar">
           <span class="hint" data-i18n="circleHint" style="margin:0"></span>

@@ -14,19 +14,19 @@ const STRINGS = {
     analyse: "Analyse", upload: "Upload CSV",
     examples: "Examples…", exDecathlon: "Decathlon (PCA)", exPoison: "Food poisoning (MCA)", exChildren: "Children's answers (CA)",
     analysis: "Analysis", pca: "PCA", ca: "CA", mca: "MCA",
-    hintMca: "Multiple correspondence analysis of the qualitative variables ticked in Variables.",
-    hintPca: "Principal component analysis of the numeric variables ticked in Variables.",
-    hintCaTable: "Correspondence analysis of the numeric columns ticked in Variables, read as a table of counts.",
+    hintMca: "Multiple correspondence analysis of the qualitative variables marked Active in Variables. Supplementary ones are placed on the plots without shaping the axes.",
+    hintPca: "Principal component analysis of the numeric variables marked Active in Variables. Supplementary ones are placed on the plots without shaping the axes.",
+    hintCaTable: "Correspondence analysis of the numeric columns marked Active in Variables, read as a table of counts. Supplementary columns are placed without shaping the axes.",
     hintCaCross: "Correspondence analysis of the table that crosses two qualitative variables.",
     scale: "Standardise the variables",
-    caSource: "Table", caTable: "Ticked numeric columns", caCross: "Cross two qualitative variables",
+    caSource: "Table", caTable: "Active numeric columns", caCross: "Cross two qualitative variables",
     summary: "Summary", variance: "Variance explained",
     inertia: "Total inertia", chi2: "χ² (df)", individuals: "Individuals", variablesStat: "Variables",
     ignored: (n) => `${n} ignored (missing values)`,
     exportEig: "Eigenvalues (CSV)", exportResults: "All results (CSV)",
     variables: "Variables",
     varsHint: (n, p) => `${n} rows, ${p} variables.`,
-    use: "Use", variable: "Variable", type: "Type", missingCol: "Missing",
+    use: "Role", role_active: "Active", role_sup: "Supp.", role_off: "—", supTag: "supp.", variable: "Variable", type: "Type", missingCol: "Missing",
     mean: "Mean", sd: "SD", min: "Min", median: "Median", max: "Max",
     num: "numeric", qual: "qualitative",
     levels: (k) => `${k} levels: `,
@@ -35,11 +35,13 @@ const STRINGS = {
     colourBy: "Colour by", none: "None", missing: "missing",
     legendCa: "Faded points are poorly represented on this plane (low cos²). Both axes use the same scale.",
     legendPca: "Faded individuals are poorly represented on this plane (low cos²). Both axes use the same scale.",
+    legendSup: " Hollow and in italics: supplementary elements, placed without shaping the axes.",
     circle: "Correlation circle",
     circleHint: "One arrow per variable: the closer to the circle, the better this plane shows it.",
     details: "Details", github: "facto-rs on GitHub",
     footerNote: "Same results as FactoMineR's <code>PCA()</code>, <code>CA()</code> and <code>MCA()</code>. The sign of an axis is arbitrary.",
     one_row: "Row", one_col: "Column", one_ind: "Individual", one_var: "Variable", one_cat: "Category", categories: "Categories",
+    one_quanti: "Supplementary variable", one_qualisup: "Supplementary category", one_colsup: "Supplementary column",
     cos2Plane: "cos² (plane)", cos2OnPlane: "cos² on this plane",
     errShort: "Paste a header line and at least two rows.",
     errDelim: "Separate the values with commas, semicolons or tabs.",
@@ -47,12 +49,12 @@ const STRINGS = {
     errSize: (r, c) => `The table must be at least 2 × 2 (here ${r} × ${c}).`,
     errValues: "The counts must be non-negative numbers.",
     errEmptyRow: (name) => `Row “${name}” is empty: remove it.`,
-    errEmptyCol: (name) => `Column “${name}” is empty: untick it.`,
-    errConstant: (name) => `Variable “${name}” is constant: untick it.`,
-    errPcaVars: "Tick at least two numeric variables.",
-    errMcaVars: "Tick at least two qualitative variables.",
-    errSingle: (name) => `Variable “${name}” has a single category here: untick it.`,
-    errCaVars: "Tick at least two numeric columns.",
+    errEmptyCol: (name) => `Column “${name}” is empty: set its role to —.`,
+    errConstant: (name) => `Variable “${name}” is constant: set its role to —.`,
+    errPcaVars: "Mark at least two numeric variables as Active.",
+    errMcaVars: "Mark at least two qualitative variables as Active.",
+    errSingle: (name) => `Variable “${name}” has a single category here: set its role to —.`,
+    errCaVars: "Mark at least two numeric columns as Active.",
     errRows: "At least two rows without missing values are needed.",
     errMissingCount: (row, col) => `Row “${row}” has no value for “${col}”: a table of counts cannot have gaps.`,
     errNoQual: "This data has fewer than two qualitative variables to cross.",
@@ -70,19 +72,19 @@ const STRINGS = {
     analyse: "Analyser", upload: "Importer CSV",
     examples: "Exemples…", exDecathlon: "Décathlon (ACP)", exPoison: "Intoxication alimentaire (ACM)", exChildren: "Réponses d'enfants (AFC)",
     analysis: "Analyse", pca: "ACP", ca: "AFC", mca: "ACM",
-    hintMca: "Analyse des correspondances multiples des variables qualitatives cochées dans Variables.",
-    hintPca: "Analyse en composantes principales des variables numériques cochées dans Variables.",
-    hintCaTable: "Analyse des correspondances des colonnes numériques cochées dans Variables, lues comme un tableau d'effectifs.",
+    hintMca: "Analyse des correspondances multiples des variables qualitatives actives dans Variables. Les supplémentaires sont placées sur les graphiques sans participer aux axes.",
+    hintPca: "Analyse en composantes principales des variables numériques actives dans Variables. Les supplémentaires sont placées sur les graphiques sans participer aux axes.",
+    hintCaTable: "Analyse des correspondances des colonnes numériques actives dans Variables, lues comme un tableau d'effectifs. Les colonnes supplémentaires sont placées sans participer aux axes.",
     hintCaCross: "Analyse des correspondances du tableau qui croise deux variables qualitatives.",
     scale: "Centrer-réduire les variables",
-    caSource: "Tableau", caTable: "Colonnes numériques cochées", caCross: "Croiser deux variables qualitatives",
+    caSource: "Tableau", caTable: "Colonnes numériques actives", caCross: "Croiser deux variables qualitatives",
     summary: "Résumé", variance: "Variance expliquée",
     inertia: "Inertie totale", chi2: "χ² (ddl)", individuals: "Individus", variablesStat: "Variables",
     ignored: (n) => `${n} ignoré${n > 1 ? "s" : ""} (valeurs manquantes)`,
     exportEig: "Valeurs propres (CSV)", exportResults: "Tous les résultats (CSV)",
     variables: "Variables",
     varsHint: (n, p) => `${n} lignes, ${p} variables.`,
-    use: "Utiliser", variable: "Variable", type: "Type", missingCol: "Manquants",
+    use: "Rôle", role_active: "Active", role_sup: "Suppl.", role_off: "—", supTag: "suppl.", variable: "Variable", type: "Type", missingCol: "Manquants",
     mean: "Moyenne", sd: "Écart-type", min: "Min", median: "Médiane", max: "Max",
     num: "numérique", qual: "qualitative",
     levels: (k) => `${k} modalités : `,
@@ -91,11 +93,13 @@ const STRINGS = {
     colourBy: "Couleur", none: "Aucune", missing: "manquant",
     legendCa: "Les points estompés sont mal représentés sur ce plan (cos² faible). Les deux axes ont la même échelle.",
     legendPca: "Les individus estompés sont mal représentés sur ce plan (cos² faible). Les deux axes ont la même échelle.",
+    legendSup: " En creux et en italique : les éléments supplémentaires, placés sans participer aux axes.",
     circle: "Cercle des corrélations",
     circleHint: "Une flèche par variable : plus elle approche du cercle, mieux ce plan la représente.",
     details: "Détails", github: "facto-rs sur GitHub",
     footerNote: "Mêmes résultats que <code>PCA()</code>, <code>CA()</code> et <code>MCA()</code> de FactoMineR. Le signe d'un axe est arbitraire.",
     one_row: "Ligne", one_col: "Colonne", one_ind: "Individu", one_var: "Variable", one_cat: "Modalité", categories: "Modalités",
+    one_quanti: "Variable supplémentaire", one_qualisup: "Modalité supplémentaire", one_colsup: "Colonne supplémentaire",
     cos2Plane: "cos² (plan)", cos2OnPlane: "cos² sur ce plan",
     errShort: "Collez une ligne d'en-tête et au moins deux lignes de données.",
     errDelim: "Séparez les valeurs par des virgules, des points-virgules ou des tabulations.",
@@ -103,12 +107,12 @@ const STRINGS = {
     errSize: (r, c) => `Le tableau doit faire au moins 2 × 2 (ici ${r} × ${c}).`,
     errValues: "Les effectifs doivent être des nombres positifs ou nuls.",
     errEmptyRow: (name) => `La ligne « ${name} » est vide : supprimez-la.`,
-    errEmptyCol: (name) => `La colonne « ${name} » est vide : décochez-la.`,
-    errConstant: (name) => `La variable « ${name} » est constante : décochez-la.`,
-    errPcaVars: "Cochez au moins deux variables numériques.",
-    errMcaVars: "Cochez au moins deux variables qualitatives.",
-    errSingle: (name) => `La variable « ${name} » n'a ici qu'une modalité : décochez-la.`,
-    errCaVars: "Cochez au moins deux colonnes numériques.",
+    errEmptyCol: (name) => `La colonne « ${name} » est vide : mettez son rôle à —.`,
+    errConstant: (name) => `La variable « ${name} » est constante : mettez son rôle à —.`,
+    errPcaVars: "Mettez au moins deux variables numériques en Active.",
+    errMcaVars: "Mettez au moins deux variables qualitatives en Active.",
+    errSingle: (name) => `La variable « ${name} » n'a ici qu'une modalité : mettez son rôle à —.`,
+    errCaVars: "Mettez au moins deux colonnes numériques en Active.",
     errRows: "Il faut au moins deux lignes sans valeur manquante.",
     errMissingCount: (row, col) => `La ligne « ${row} » n'a pas de valeur pour « ${col} » : un tableau d'effectifs ne peut pas avoir de trou.`,
     errNoQual: "Ces données ont moins de deux variables qualitatives à croiser.",
@@ -122,13 +126,15 @@ const NS = "http://www.w3.org/2000/svg";
 const MAP = { id: "map", tip: "tip", w: 760, h: 560 };
 const CIRCLE = { id: "circle", tip: "circle-tip", w: 560, h: 560 };
 const PAD = { l: 24, r: 24, t: 24, b: 44 };
-const PALETTE = ["#4338ca", "#e2553b", "#0f9d77", "#d4a017", "#8e44ad", "#1f8fd6", "#c2416b", "#6b7a2f"];
+// No teal here: it marks supplementary elements.
+const PALETTE = ["#4338ca", "#e2553b", "#d4a017", "#8e44ad", "#1f8fd6", "#c2416b", "#6b7a2f", "#3d3d3d"];
 const MAX_COLOUR_LEVELS = 12;
 
 let lang = localStorage.getItem("facto-rs-lang") || (navigator.language.startsWith("fr") ? "fr" : "en");
 let data = null; // { names, vars, summaries }
 const MAX_MCA_LEVELS = 30; // more levels than this is rarely a questionnaire answer: not ticked by default
-const settings = { method: "pca", active: new Set(), activeQual: new Set(), scale: true, colour: -1, caSource: "table", caRow: -1, caCol: -1 };
+// roles[method] maps a variable's index to "active", "sup" or "off" (missing means "off").
+const settings = { method: "pca", roles: { pca: new Map(), ca: new Map(), mca: new Map() }, scale: true, colour: -1, caSource: "table", caRow: -1, caCol: -1 };
 let view = null; // { res, x, y, tab }: the last successful analysis
 let error = null; // [key, ...args] (or [null, message]) so a language switch re-translates it
 
@@ -203,9 +209,19 @@ function resetSettings(preset) {
   const index = (name) => data.vars.findIndex((v) => v.name === name);
   const of = (type) => data.vars.flatMap((v, j) => (v.type === type ? [j] : []));
   const nums = of("num"), quals = of("qual");
-  settings.active = new Set(preset?.active ? preset.active.map(index).filter((j) => j >= 0) : nums);
-  settings.activeQual = new Set(preset?.activeQual ? preset.activeQual.map(index).filter((j) => j >= 0)
-    : quals.filter((j) => data.summaries[j].levels.length >= 2 && data.summaries[j].levels.length <= MAX_MCA_LEVELS));
+  const answers = quals.filter((j) => data.summaries[j].levels.length >= 2 && data.summaries[j].levels.length <= MAX_MCA_LEVELS);
+  settings.roles = {
+    pca: new Map(nums.map((j) => [j, "active"])),
+    ca: new Map(nums.map((j) => [j, "active"])),
+    mca: new Map(answers.map((j) => [j, "active"])),
+  };
+  if (preset) {
+    const roles = settings.roles[preset.method];
+    if (preset.active) roles.clear();
+    const set = (names, role) => (names ?? []).map(index).filter((j) => j >= 0).forEach((j) => roles.set(j, role));
+    set(preset.active, "active");
+    set(preset.sup, "sup");
+  }
   settings.colour = preset?.colour ? index(preset.colour) : -1;
   if (preset?.method) settings.method = preset.method;
   settings.caRow = quals[0] ?? -1;
@@ -215,7 +231,20 @@ function resetSettings(preset) {
 }
 
 const qualitative = () => data.vars.flatMap((v, j) => (v.type === "qual" ? [j] : []));
-const activeNumeric = () => [...settings.active].filter((j) => data.vars[j].type === "num").sort((a, b) => a - b);
+
+/** The roles a variable can take in the current analysis; none when it plays no part. */
+function roleChoices(v) {
+  if (settings.method === "pca") return v.type === "num" ? ["active", "sup", "off"] : ["sup", "off"];
+  if (settings.method === "mca") return v.type === "qual" ? ["active", "sup", "off"] : ["sup", "off"];
+  return settings.caSource === "table" && v.type === "num" ? ["active", "sup", "off"] : [];
+}
+function roleOf(j) {
+  const role = settings.roles[settings.method].get(j) ?? "off";
+  return roleChoices(data.vars[j]).includes(role) ? role : "off";
+}
+/** Indices of the variables of `type` with `role`, in table order. */
+const withRole = (role, type) => data.vars.flatMap((v, j) => (v.type === type && roleOf(j) === role ? [j] : []));
+const nameOf = (j) => data.vars[j].name;
 
 // --- Analysis ---------------------------------------------------------------------
 
@@ -247,18 +276,78 @@ function matrix(vars, rows) {
   return out;
 }
 
+const MISSING = "\u0000"; // the level of a missing value in a supplementary qualitative variable
+
+/** Supplementary numeric variables on `rows`; a missing value takes the mean, as in FactoMineR. */
+function supNumeric(js, rows) {
+  const out = new Float64Array(rows.length * js.length);
+  js.forEach((j, c) => {
+    const values = rows.map((i) => data.vars[j].values[i]);
+    const present = values.filter((x) => x !== null);
+    const mean = present.reduce((a, b) => a + b, 0) / present.length;
+    values.forEach((x, r) => { out[r * js.length + c] = x ?? mean; });
+  });
+  return out;
+}
+
+/** Supplementary qualitative variables as codes; a missing value is a category of its own. */
+function supCodes(js, rows) {
+  const value = (j, i) => data.vars[j].values[i] ?? MISSING;
+  const levels = js.map((j) => [...new Set(rows.map((i) => value(j, i)))].sort(byLabel));
+  const codes = new Uint32Array(rows.length * js.length);
+  rows.forEach((i, r) => js.forEach((j, c) => { codes[r * js.length + c] = levels[c].indexOf(value(j, i)); }));
+  return { codes, levels };
+}
+
+const pairsOf = (flat) => Array.from({ length: flat.length / 2 }, (_, k) => [flat[2 * k], flat[2 * k + 1]]);
+
+/**
+ * Category names for each set of `{ pairs, levels, varNames }`: the level, or "variable: level"
+ * when several variables share that level, as FactoMineR does.
+ */
+function nameCategories(sets) {
+  const label = (level) => (level === MISSING ? t("missing") : level);
+  const count = new Map();
+  for (const { pairs, levels } of sets) {
+    for (const [v, c] of pairs) count.set(label(levels[v][c]), (count.get(label(levels[v][c])) ?? 0) + 1);
+  }
+  return sets.map(({ pairs, levels, varNames }) => pairs.map(([v, c]) => {
+    const l = label(levels[v][c]);
+    return count.get(l) > 1 ? `${varNames[v]}: ${l}` : l;
+  }));
+}
+
+/** Supplementary variables of a PCA or MCA result, ready to draw; `catNames` names the categories. */
+function supEntries(r, quantiJs, catNames) {
+  const sup = [];
+  if (quantiJs.length) {
+    sup.push({ kind: "quanti", side: "b", plot: "circle", names: quantiJs.map(nameOf),
+      coord: r.quantiSupCoord, cor: r.quantiSupCor, cos2: r.quantiSupCos2 });
+  }
+  if (catNames.length) {
+    sup.push({ kind: "qualisup", side: "b", plot: "map", names: catNames,
+      coord: r.qualiSupCoord, cos2: r.qualiSupCos2, v_test: r.qualiSupVTest });
+  }
+  return sup;
+}
+
 function runPca() {
-  const vars = activeNumeric().map((j) => data.vars[j]);
+  const vars = withRole("active", "num").map((j) => data.vars[j]);
   if (vars.length < 2) throw new DataError("errPcaVars");
   const rows = completeRows(vars);
   if (rows.length < 2) throw new DataError("errRows");
   const names = rows.map((i) => data.names[i]), varNames = vars.map((v) => v.name);
-  const r = core(() => pca(matrix(vars, rows), rows.length, vars.length, settings.scale, 1000), names, varNames);
+  const quantiJs = withRole("sup", "num"), qualiJs = withRole("sup", "qual");
+  const quali = supCodes(qualiJs, rows);
+  const r = core(() => pca(matrix(vars, rows), rows.length, vars.length, settings.scale, 1000,
+    supNumeric(quantiJs, rows), quantiJs.length, quali.codes, qualiJs.length), names, varNames, quantiJs.map(nameOf), qualiJs.map(nameOf));
+  const [catNames] = nameCategories([{ pairs: pairsOf(r.qualiSupCategories), levels: quali.levels, varNames: qualiJs.map(nameOf) }]);
   const ignored = data.names.length - rows.length;
   const res = {
     method: "pca", ncp: r.ncp, eig: r.eig,
     a: { kind: "ind", names, rows, coord: r.indCoord, contrib: r.indContrib, cos2: r.indCos2 },
     b: { kind: "var", names: varNames, coord: r.varCoord, contrib: r.varContrib, cos2: r.varCos2, cor: r.varCor },
+    sup: supEntries(r, quantiJs, catNames),
     stats: [
       [t("individuals") + (ignored ? ` · ${t("ignored", ignored)}` : ""), String(rows.length)],
       [t("variablesStat"), String(vars.length)],
@@ -269,7 +358,7 @@ function runPca() {
 }
 
 function runMca() {
-  const vars = [...settings.activeQual].sort((a, b) => a - b).map((j) => data.vars[j]);
+  const vars = withRole("active", "qual").map((j) => data.vars[j]);
   if (vars.length < 2) throw new DataError("errMcaVars");
   const rows = completeRows(vars);
   if (rows.length < 2) throw new DataError("errRows");
@@ -277,18 +366,20 @@ function runMca() {
   const codes = new Uint32Array(rows.length * vars.length);
   rows.forEach((i, r) => vars.forEach((v, c) => { codes[r * vars.length + c] = levels[c].indexOf(v.values[i]); }));
   const names = rows.map((i) => data.names[i]), varNames = vars.map((v) => v.name);
-  const r = core(() => mca(codes, rows.length, vars.length, 1000), names, varNames);
-  const cats = r.categories;
-  const pairs = Array.from({ length: cats.length / 2 }, (_, k) => [cats[2 * k], cats[2 * k + 1]]);
-  // A level such as "yes" that several variables share is named "variable: level", as FactoMineR does.
-  const seen = new Map();
-  for (const [v, c] of pairs) seen.set(levels[v][c], (seen.get(levels[v][c]) ?? 0) + 1);
-  const catNames = pairs.map(([v, c]) => (seen.get(levels[v][c]) > 1 ? `${varNames[v]}: ${levels[v][c]}` : levels[v][c]));
+  const quantiJs = withRole("sup", "num"), qualiJs = withRole("sup", "qual");
+  const quali = supCodes(qualiJs, rows);
+  const r = core(() => mca(codes, rows.length, vars.length, 1000, supNumeric(quantiJs, rows), quantiJs.length, quali.codes, qualiJs.length),
+    names, varNames, quantiJs.map(nameOf), qualiJs.map(nameOf));
+  const [catNames, supNames] = nameCategories([
+    { pairs: pairsOf(r.categories), levels, varNames },
+    { pairs: pairsOf(r.qualiSupCategories), levels: quali.levels, varNames: qualiJs.map(nameOf) },
+  ]);
   const ignored = data.names.length - rows.length;
   const res = {
     method: "mca", ncp: r.ncp, eig: r.eig,
     a: { kind: "ind", names, rows, coord: r.indCoord, contrib: r.indContrib, cos2: r.indCos2 },
     b: { kind: "cat", names: catNames, coord: r.varCoord, contrib: r.varContrib, cos2: r.varCos2, v_test: r.varVTest },
+    sup: supEntries(r, quantiJs, supNames),
     stats: [
       [t("individuals") + (ignored ? ` · ${t("ignored", ignored)}` : ""), String(rows.length)],
       [t("variablesStat"), String(vars.length)],
@@ -308,18 +399,20 @@ function runCa() {
     const ct = crosstab(data.vars[caRow], data.vars[caCol]);
     return caOf(ct.values, ct.rows, ct.cols);
   }
-  const vars = activeNumeric().map((j) => data.vars[j]);
+  const vars = withRole("active", "num").map((j) => data.vars[j]);
   if (vars.length < 2) throw new DataError("errCaVars");
+  const supVars = withRole("sup", "num").map((j) => data.vars[j]);
   data.names.forEach((name, i) => {
-    const gap = vars.find((v) => v.values[i] === null);
+    const gap = [...vars, ...supVars].find((v) => v.values[i] === null);
     if (gap) throw new DataError("errMissingCount", name, gap.name);
   });
   const rows = data.names.map((_, i) => i);
-  return caOf(matrix(vars, rows), data.names, vars.map((v) => v.name));
+  return caOf(matrix(vars, rows), data.names, vars.map((v) => v.name), { values: matrix(supVars, rows), names: supVars.map((v) => v.name) });
 }
 
-function caOf(values, rowNames, colNames) {
-  const r = core(() => ca(Float64Array.from(values), rowNames.length, colNames.length, 1000), rowNames, colNames);
+function caOf(values, rowNames, colNames, colSup = { values: new Float64Array(0), names: [] }) {
+  const r = core(() => ca(Float64Array.from(values), rowNames.length, colNames.length, 1000,
+    new Float64Array(0), 0, colSup.values, colSup.names.length), rowNames, colNames, colSup.names);
   const total = values.reduce((a, b) => a + b, 0);
   const inertia = r.eig.reduce((a, b) => a + b, 0);
   if (inertia < 1e-12) {
@@ -330,6 +423,7 @@ function caOf(values, rowNames, colNames) {
     method: "ca", ncp: r.ncp, eig: r.eig,
     a: { kind: "row", names: rowNames, coord: r.rowCoord, contrib: r.rowContrib, cos2: r.rowCos2 },
     b: { kind: "col", names: colNames, coord: r.colCoord, contrib: r.colContrib, cos2: r.colCos2 },
+    sup: colSup.names.length ? [{ kind: "colsup", side: "b", plot: "map", names: colSup.names, coord: r.colSupCoord, cos2: r.colSupCos2 }] : [],
     stats: [
       [t("inertia"), num(inertia, 4)],
       [t("chi2"), `${num(inertia * total, 1)} (${(rowNames.length - 1) * (colNames.length - 1)})`],
@@ -340,7 +434,7 @@ function caOf(values, rowNames, colNames) {
 }
 
 /** Runs a call into the Rust core, turning its English, 0-based errors into translated ones. */
-function core(call, rowNames, colNames) {
+function core(call, rowNames, colNames, supQuanti = [], supQuali = []) {
   try {
     return call();
   } catch (e) {
@@ -352,6 +446,10 @@ function core(call, rowNames, colNames) {
     if ((m = msg.match(/^column (\d+) is empty$/))) throw new DataError("errEmptyCol", colNames[m[1]]);
     if ((m = msg.match(/^column (\d+) is constant$/))) throw new DataError("errConstant", colNames[m[1]]);
     if ((m = msg.match(/^variable (\d+) has a single category$/))) throw new DataError("errSingle", colNames[m[1]]);
+    // Supplementary columns of a CA are numbered among themselves, like supplementary numeric variables.
+    if ((m = msg.match(/^supplementary variable (\d+) is constant$/))) throw new DataError("errConstant", supQuanti[m[1]]);
+    if ((m = msg.match(/^supplementary variable (\d+) has a single category$/))) throw new DataError("errSingle", supQuali[m[1]]);
+    if ((m = msg.match(/^supplementary column (\d+) is empty$/))) throw new DataError("errEmptyCol", supQuanti[m[1]]);
     throw new Error(msg);
   }
 }
@@ -382,22 +480,19 @@ function renderVariables() {
     $("vars-hint").textContent = "";
     return;
   }
-  const tickable = (v) => (v.type === "qual" ? settings.method === "mca" : settings.method === "pca" || (settings.method === "ca" && settings.caSource === "table"));
-  const chosen = (v, j) => (v.type === "qual" ? settings.activeQual : settings.active).has(j);
-  const head = `<tr><th><span class="sr-only">${t("use")}</span></th><th>${t("variable")}</th><th>${t("type")}</th><th>${t("missingCol")}</th>${
+  const head = `<tr><th>${t("use")}</th><th>${t("variable")}</th><th>${t("type")}</th><th>${t("missingCol")}</th>${
     ["mean", "sd", "min", "median", "max"].map((k) => `<th>${t(k)}</th>`).join("")}</tr>`;
   const body = data.vars.map((v, j) => {
     const s = data.summaries[j];
-    const on = chosen(v, j);
-    // Qualitative variables are only picked for an MCA; numeric ones show greyed out otherwise.
-    const box = v.type === "num" || settings.method === "mca"
-      ? `<input type="checkbox" data-var="${j}" ${on ? "checked" : ""} ${tickable(v) ? "" : "disabled"} aria-label="${escapeHtml(v.name)}">`
+    const role = roleOf(j), choices = roleChoices(v);
+    const box = choices.length
+      ? `<select data-var="${j}" aria-label="${escapeHtml(`${t("use")} · ${v.name}`)}">${
+        choices.map((c) => `<option value="${c}" ${c === role ? "selected" : ""}>${t(`role_${c}`)}</option>`).join("")}</select>`
       : "";
     const cells = v.type === "num"
       ? [s.mean, s.sd, s.min, s.median, s.max].map((x) => `<td>${fmt(x)}</td>`).join("")
       : `<td colspan="5" class="levels">${escapeHtml(levelsText(s.levels))}</td>`;
-    const off = tickable(v) ? !on : v.type === "num";
-    return `<tr class="${off ? "off" : ""}"><td>${box}</td><td>${escapeHtml(v.name)}</td><td><span class="type ${v.type}">${t(v.type)}</span></td><td>${s.missing}</td>${cells}</tr>`;
+    return `<tr class="${role}"><td>${box}</td><td>${escapeHtml(v.name)}</td><td><span class="type ${v.type}">${t(v.type)}</span></td><td>${s.missing}</td>${cells}</tr>`;
   }).join("");
   $("vars").innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
   $("vars-hint").textContent = t("varsHint", data.names.length, data.vars.length);
@@ -412,8 +507,11 @@ function levelsText(levels) {
 
 const pct = (d) => (100 * view.res.eig[d]) / view.res.eig.reduce((a, b) => a + b, 0);
 const dimName = (d) => `Dim ${d + 1} · ${num(pct(d), 1)} %`;
-const get = (side, field, i, d) => (d < 0 ? 0 : view.res[side][field][i * view.res.ncp + d]);
+/** Value of `field` for item `i` of a source (res.a, res.b or a supplementary entry) on dimension `d`. */
+const at = (src, field, i, d) => (d < 0 ? 0 : src[field][i * view.res.ncp + d]);
+const get = (side, field, i, d) => at(view.res[side], field, i, d);
 const sideName = (side) => t(`one_${view.res[side].kind}`);
+const hasCircle = (res) => res.method === "pca" || res.sup.some((s) => s.plot === "circle");
 
 function renderAll() {
   const pcaView = settings.method === "pca";
@@ -421,7 +519,8 @@ function renderAll() {
   const caView = settings.method === "ca";
   $("toggle-a").textContent = t(caView ? "rows" : "individuals");
   $("toggle-b").textContent = t(caView ? "columns" : "categories");
-  $("legend").textContent = t(pcaView ? "legendPca" : "legendCa");
+  $("legend").textContent = t(pcaView ? "legendPca" : "legendCa") + (view?.res.sup.length ? t("legendSup") : "");
+  $("circle-card").hidden = !view || !hasCircle(view.res);
   if (!view) {
     for (const id of ["map", "circle", "details", "scree", "dimx", "dimy"]) $(id).replaceChildren();
     for (const id of ["stat1k", "stat2k"]) $(id).textContent = "";
@@ -446,7 +545,7 @@ function renderAll() {
 function renderPlots() {
   renderScree();
   drawMap();
-  if (view.res.method === "pca") drawCircle();
+  if (hasCircle(view.res)) drawCircle();
   renderTable();
 }
 
@@ -492,13 +591,16 @@ function drawMap() {
   svg.replaceChildren();
   const { res } = view;
   const pts = [];
-  const add = (side, shape) => res[side].names.forEach((name, i) => pts.push({
-    side, name, i, shape,
-    x: get(side, "coord", i, view.x), y: get(side, "coord", i, view.y),
-    q: get(side, "cos2", i, view.x) + get(side, "cos2", i, view.y),
+  const add = (src, shape, sup = false) => src.names.forEach((name, i) => pts.push({
+    src, name, i, shape, sup,
+    cls: `lbl ${src === res.a ? "row" : "col"}${sup ? " sup" : ""}`,
+    x: at(src, "coord", i, view.x), y: at(src, "coord", i, view.y),
+    q: at(src, "cos2", i, view.x) + at(src, "cos2", i, view.y),
   }));
-  if (res.method === "pca" || $("show-a").checked) add("a", "circle");
-  if (res.method !== "pca" && $("show-b").checked) add("b", "square");
+  if (res.method === "pca" || $("show-a").checked) add(res.a, "circle");
+  if (res.method !== "pca" && $("show-b").checked) add(res.b, "square");
+  // Supplementary categories and columns go with the categories or columns (always, in a PCA).
+  for (const s of res.sup) if (s.plot === "map" && (res.method === "pca" || $("show-b").checked)) add(s, "square", true);
   const groups = colourGroups();
 
   const xs = [0, ...pts.map((p) => p.x)], ys = [0, ...pts.map((p) => p.y)];
@@ -524,24 +626,19 @@ function drawMap() {
     const g = el("g", { tabindex: 0, role: "button", "aria-label": `${p.name}: ${num(p.x, 3)} ; ${num(p.y, 3)}` }, svg);
     g.style.opacity = 0.28 + 0.72 * Math.min(1, p.q);
     const cx = X(p.x), cy = Y(p.y);
-    const group = groups?.of(p.i);
+    const group = p.src === res.a ? groups?.of(p.i) : null;
     if (p.shape === "circle") {
       const c = el("circle", { cx, cy, r: res.method === "mca" ? 3.5 : 5, class: "pt row-pt" }, g);
       if (group) c.setAttribute("style", `fill:${group[1]}`);
-    } else el("rect", { x: cx - 5, y: cy - 5, width: 10, height: 10, rx: 2, class: "pt col-pt" }, g);
+    } else el("rect", { x: cx - 5, y: cy - 5, width: 10, height: 10, rx: 2, class: `pt ${p.sup ? "sup-pt" : "col-pt"}` }, g);
     Object.assign(p, { g, cx, cy });
     placed.push({ x: cx - 6, y: cy - 6, width: 12, height: 12 });
-    const lines = [
-      `<b>${escapeHtml(p.name)}</b> <span style="opacity:.7">${sideName(p.side).toLocaleLowerCase(lang)}${group ? ` · ${escapeHtml(group[0])}` : ""}</span>`,
-      ...[view.x, view.y].filter((d) => d >= 0).map((d) =>
-        `Dim ${d + 1} : ${num(get(p.side, "coord", p.i, d), 3)} · contrib ${num(get(p.side, "contrib", p.i, d), 1)} %`),
-      `${t("cos2OnPlane")} : ${num(p.q, 2)}`,
-    ];
-    hover(g, MAP, lines.join("<br>"), cx, cy);
+    hover(g, MAP, tipLines(p.src, p.i, p.name, p.q, group, "coord"), cx, cy);
   }
   // Best-represented points get the first pick of label positions; past 100 points, only the top 30 get one.
   // In an MCA the categories carry the meaning: individuals stay unlabelled.
-  const byQuality = pts.filter((p) => res.method !== "mca" || p.side === "b").sort((a, b) => b.q - a.q);
+  // Supplementary elements, the reason they were added, are labelled first.
+  const byQuality = pts.filter((p) => res.method !== "mca" || p.src !== res.a).sort((a, b) => b.sup - a.sup || b.q - a.q);
   for (const p of byQuality.length <= 100 ? byQuality : byQuality.slice(0, 30)) placeLabel(p, placed);
 }
 
@@ -549,9 +646,11 @@ function drawCircle() {
   const svg = $("circle");
   svg.replaceChildren();
   const { w } = CIRCLE, c = w / 2, R = c - 64;
-  const marker = el("marker", { id: "head", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" },
-    el("defs", {}, svg));
-  el("path", { d: "M0,0 L10,5 L0,10 z", class: "arrow-head" }, marker);
+  const defs = el("defs", {}, svg);
+  for (const [id, cls] of [["head", "arrow-head"], ["head-sup", "arrow-head sup"]]) {
+    const marker = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 z", class: cls }, marker);
+  }
   el("line", { x1: c - R - 16, x2: c + R + 16, y1: c, y2: c, class: "zero" }, svg);
   el("line", { x1: c, x2: c, y1: c - R - 16, y2: c + R + 16, class: "zero" }, svg);
   el("circle", { cx: c, cy: c, r: R, class: "unit" }, svg);
@@ -559,34 +658,43 @@ function drawCircle() {
   if (view.y >= 0) el("text", { x: 16, y: 24, class: "axis-label" }, svg, dimName(view.y));
   const placed = [];
 
-  view.res.b.names.forEach((name, i) => {
-    const x = get("b", "cor", i, view.x), y = get("b", "cor", i, view.y);
-    const q = get("b", "cos2", i, view.x) + get("b", "cos2", i, view.y);
+  // Active variables (PCA), then supplementary numeric ones, dashed.
+  const sources = [...(view.res.method === "pca" ? [view.res.b] : []), ...view.res.sup.filter((s) => s.plot === "circle")];
+  for (const src of sources) src.names.forEach((name, i) => {
+    const sup = src !== view.res.b;
+    const x = at(src, "cor", i, view.x), y = at(src, "cor", i, view.y);
+    const q = at(src, "cos2", i, view.x) + at(src, "cos2", i, view.y);
     const g = el("g", { tabindex: 0, role: "button", "aria-label": `${name}: ${num(x, 2)} ; ${num(y, 2)}` }, svg);
     g.style.opacity = 0.28 + 0.72 * Math.min(1, q);
     const tx = c + x * R, ty = c - y * R, len = Math.hypot(x, y) || 1;
-    el("line", { x1: c, y1: c, x2: tx, y2: ty, class: "arrow", "marker-end": "url(#head)" }, g);
+    el("line", { x1: c, y1: c, x2: tx, y2: ty, class: sup ? "arrow sup" : "arrow", "marker-end": sup ? "url(#head-sup)" : "url(#head)" }, g);
     el("circle", { cx: tx, cy: ty, r: 9, fill: "transparent" }, g); // easier to hover than the arrow
-    const label = el("text", { x: tx + (x / len) * 8, y: ty - (y / len) * 8 + 4, "text-anchor": x >= 0 ? "start" : "end", class: "lbl col" }, g, name);
+    const label = el("text", { x: tx + (x / len) * 8, y: ty - (y / len) * 8 + 4, "text-anchor": x >= 0 ? "start" : "end", class: sup ? "lbl col sup" : "lbl col" }, g, name);
     // Labels of close arrows would overlap: push this one away from the centre until it is free.
     for (let k = 0; k < 6 && placed.some((b) => overlaps(label.getBBox(), b)); k++) {
       label.setAttribute("y", Number(label.getAttribute("y")) + (y < 0 ? 13 : -13));
     }
     placed.push(label.getBBox());
-    const lines = [
-      `<b>${escapeHtml(name)}</b>`,
-      ...[view.x, view.y].filter((d) => d >= 0).map((d) =>
-        `Dim ${d + 1} : cor. ${num(get("b", "cor", i, d), 3)} · contrib ${num(get("b", "contrib", i, d), 1)} %`),
-      `${t("cos2OnPlane")} : ${num(q, 2)}`,
-    ];
-    hover(g, CIRCLE, lines.join("<br>"), tx, ty);
+    hover(g, CIRCLE, tipLines(src, i, name, q, null, "cor"), tx, ty);
   });
+}
+
+/** Tooltip of item `i` of `src`: its kind, its `field` value and contribution (or test value) per axis, its cos². */
+function tipLines(src, i, name, q, group, field) {
+  const kind = t(`one_${src.kind}`).toLocaleLowerCase(lang);
+  const extra = (d) => (src.contrib ? ` · contrib ${num(at(src, "contrib", i, d), 1)} %` : src.v_test ? ` · v-test ${num(at(src, "v_test", i, d), 2)}` : "");
+  return [
+    `<b>${escapeHtml(name)}</b> <span style="opacity:.7">${kind}${group ? ` · ${escapeHtml(group[0])}` : ""}</span>`,
+    ...[view.x, view.y].filter((d) => d >= 0).map((d) =>
+      `Dim ${d + 1} : ${field === "cor" ? "cor. " : ""}${num(at(src, field, i, d), 3)}${extra(d)}`),
+    `${t("cos2OnPlane")} : ${num(q, 2)}`,
+  ].join("<br>");
 }
 
 const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 function placeLabel(p, placed) {
-  const text = el("text", { class: `lbl ${p.side === "b" ? "col" : "row"}` }, p.g, p.name);
+  const text = el("text", { class: p.cls }, p.g, p.name);
   const spots = [
     [p.cx + 9, p.cy + 4, "start"], [p.cx - 9, p.cy + 4, "end"],
     [p.cx, p.cy - 10, "middle"], [p.cx, p.cy + 18, "middle"],
@@ -602,8 +710,13 @@ function placeLabel(p, placed) {
     }
   }
   // Nowhere free: an overlapping label is unreadable, so leave this point (one of the less well
-  // represented, as they are placed last) to its tooltip.
-  text.remove();
+  // represented, as they are placed last) to its tooltip. Supplementary labels go first, so they can
+  // only cover points: they stay, at the first spot, as they are what the user asked to see.
+  if (p.sup) {
+    const [x, y, anchor] = spots[0];
+    Object.entries({ x, y, "text-anchor": anchor }).forEach(([k, v]) => text.setAttribute(k, v));
+    placed.push(text.getBBox());
+  } else text.remove();
 }
 
 function hover(g, plot, html, cx, cy) {
@@ -624,19 +737,25 @@ function hover(g, plot, html, cx, cy) {
 
 function renderTable() {
   const side = view.tab;
-  const names = view.res[side].names;
+  const src = view.res[side];
   const dims = view.y >= 0 ? [view.x, view.y] : [view.x];
-  const maxContrib = dims.map((d) => Math.max(...names.map((_, i) => get(side, "contrib", i, d))));
-  const order = names.map((_, i) => i).sort((a, b) => get(side, "contrib", b, view.x) - get(side, "contrib", a, view.x));
+  const plane = (s, i) => dims.reduce((a, d) => a + at(s, "cos2", i, d), 0);
+  const maxContrib = dims.map((d) => Math.max(...src.names.map((_, i) => at(src, "contrib", i, d))));
   const bar = (v, max, text) => `<span class="cell"><span class="mini"><i style="width:${(v / max) * 100}%"></i></span>${text}</span>`;
+  // Active items by contribution, then the supplementary ones (no contribution) by quality.
+  const items = src.names.map((_, i) => ({ s: src, i })).sort((a, b) => at(src, "contrib", b.i, view.x) - at(src, "contrib", a.i, view.x));
+  for (const s of view.res.sup.filter((e) => e.side === side)) {
+    items.push(...s.names.map((_, i) => ({ s, i })).sort((a, b) => plane(s, b.i) - plane(s, a.i)));
+  }
 
   const head = `<tr><th>${sideName(side)}</th>${dims.map((d) => `<th>Coord ${d + 1}</th>`).join("")}${dims
     .map((d) => `<th>Contrib ${d + 1}</th>`).join("")}<th>${t("cos2Plane")}</th></tr>`;
-  const body = order.map((i) => {
-    const q = dims.reduce((a, d) => a + get(side, "cos2", i, d), 0);
-    return `<tr><td>${escapeHtml(names[i])}</td>${dims.map((d) => `<td>${num(get(side, "coord", i, d), 3)}</td>`).join("")}${dims
-      .map((d, k) => `<td>${bar(get(side, "contrib", i, d), maxContrib[k], `${num(get(side, "contrib", i, d), 1)} %`)}</td>`)
-      .join("")}<td>${bar(q, 1, num(q, 2))}</td></tr>`;
+  const body = items.map(({ s, i }) => {
+    const q = plane(s, i);
+    const name = s === src ? escapeHtml(s.names[i]) : `${escapeHtml(s.names[i])}<span class="tag">${t("supTag")}</span>`;
+    const contrib = (d, k) => (s.contrib ? bar(at(s, "contrib", i, d), maxContrib[k], `${num(at(s, "contrib", i, d), 1)} %`) : "–");
+    return `<tr><td>${name}</td>${dims.map((d) => `<td>${num(at(s, "coord", i, d), 3)}</td>`).join("")}${dims
+      .map((d, k) => `<td>${contrib(d, k)}</td>`).join("")}<td>${bar(q, 1, num(q, 2))}</td></tr>`;
   }).join("");
   $("details").innerHTML = `<table class="${side === "a" ? "rows" : "cols"}-tab"><thead>${head}</thead><tbody>${body}</tbody></table>`;
   $("tab-a").setAttribute("aria-selected", side === "a");
@@ -663,7 +782,9 @@ const EXPORT_CSS = `text{font:12px system-ui,-apple-system,"Segoe UI",Roboto,Hel
 .axis{stroke:#e4e1d9;fill:none}.zero{stroke:#6d6a63;stroke-dasharray:3 4;opacity:.6}.axis-label,.key{fill:#6d6a63}
 .row-pt{fill:#4338ca}.col-pt{fill:#e2553b}.lbl.col{font-weight:600}
 .lbl{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
-.unit{fill:none;stroke:#6d6a63;opacity:.6}.arrow{stroke:#e2553b;stroke-width:1.6}.arrow-head{fill:#e2553b}`;
+.unit{fill:none;stroke:#6d6a63;opacity:.6}.arrow{stroke:#e2553b;stroke-width:1.6}.arrow-head{fill:#e2553b}
+.sup-pt{fill:#fff;stroke:#0f9d77;stroke-width:2}.lbl.sup{fill:#0f9d77;font-style:italic}
+.arrow.sup{stroke:#0f9d77;stroke-dasharray:5 4}.arrow-head.sup{fill:#0f9d77}`;
 
 // Exports always use the light palette on white, whatever the screen theme: they go into reports.
 function svgString({ id, w, h }) {
@@ -702,18 +823,21 @@ async function exportPng(plot) {
 // Plain CSV (comma, dot decimals, full precision) so R, Python and spreadsheets all read it.
 const csvCell = (s) => (/[",\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
 const csvBlob = (lines) => new Blob([`${lines.join("\n")}\n`], { type: "text/csv" });
-const TYPE = { row: "row", col: "column", ind: "individual", var: "variable", cat: "category" };
+const TYPE = {
+  row: "row", col: "column", ind: "individual", var: "variable", cat: "category",
+  quanti: "supplementary_variable", qualisup: "supplementary_category", colsup: "supplementary_column",
+};
 
 function exportResults() {
   const { res } = view;
   const dims = Array.from({ length: res.ncp }, (_, d) => d);
   // PCA variables also get their correlations, which differ from coordinates when not standardised.
   // MCA categories get their test values.
-  const fields = ["coord", "contrib", "cos2", ...({ pca: ["cor"], mca: ["v_test"] }[res.method] ?? [])];
+  const fields = ["coord", "contrib", "cos2", ...({ pca: ["cor", "v_test"], mca: ["cor", "v_test"] }[res.method] ?? [])];
   const lines = [["type", "name", ...fields.flatMap((f) => dims.map((d) => `${f}_${d + 1}`))].join(",")];
-  for (const side of ["a", "b"]) {
-    res[side].names.forEach((name, i) => lines.push([TYPE[res[side].kind], csvCell(name),
-      ...fields.flatMap((f) => dims.map((d) => (res[side][f] ? get(side, f, i, d) : "")))].join(",")));
+  for (const src of [res.a, res.b, ...res.sup]) {
+    src.names.forEach((name, i) => lines.push([TYPE[src.kind], csvCell(name),
+      ...fields.flatMap((f) => dims.map((d) => (src[f] ? at(src, f, i, d) : "")))].join(",")));
   }
   download(csvBlob(lines), "facto-rs-results.csv");
 }
@@ -752,9 +876,7 @@ $("ca-source").addEventListener("change", changeSettings(() => { settings.caSour
 $("ca-row").addEventListener("change", changeSettings(() => { settings.caRow = Number($("ca-row").value); }));
 $("ca-col").addEventListener("change", changeSettings(() => { settings.caCol = Number($("ca-col").value); }));
 $("vars").addEventListener("change", (e) => {
-  const j = Number(e.target.dataset.var);
-  const set = data.vars[j].type === "qual" ? settings.activeQual : settings.active;
-  if (e.target.checked) set.add(j); else set.delete(j);
+  settings.roles[settings.method].set(Number(e.target.dataset.var), e.target.value);
   changeSettings(() => {})();
 });
 $("colour").addEventListener("change", () => { settings.colour = Number($("colour").value); if (view) drawMap(); });

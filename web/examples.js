@@ -1,10 +1,11 @@
 // Example data from R's FactoMineR package.
 
 export const EXAMPLES = {
-  // `decathlon`: 41 athletes; the 10 events are active, as in ?PCA.
+  // `decathlon`: 41 athletes; the 10 events are active, rank, points and competition supplementary, as in ?PCA.
   decathlon: {
     method: "pca",
     active: ["100m", "Long.jump", "Shot.put", "High.jump", "400m", "110m.hurdle", "Discus", "Pole.vault", "Javeline", "1500m"],
+    sup: ["Rank", "Points", "Competition"],
     colour: "Competition",
     csv: `athlete,100m,Long.jump,Shot.put,High.jump,400m,110m.hurdle,Discus,Pole.vault,Javeline,1500m,Rank,Points,Competition
 SEBRLE,11.04,7.58,14.83,2.07,49.81,14.69,43.75,5.02,63.19,291.7,1,8217,Decastar
@@ -49,10 +50,12 @@ Korkizoglou,10.86,7.07,14.81,1.94,51.16,14.96,46.07,4.7,53.05,317,26,7573,Olympi
 Uldal,11.23,6.99,13.53,1.85,50.95,15.09,43.01,4.5,60,281.7,27,7495,OlympicG
 Casarsa,11.36,6.68,14.92,1.94,53.2,15.39,48.66,4.4,58.62,296.12,28,7404,OlympicG`,
   },
-  // `poison`: food eaten and symptoms of 55 children; the 11 questions are active, as in ?MCA.
+  // `poison`: food eaten and symptoms of 55 children; the 11 questions are active, age, time, sickness and sex
+  // supplementary, as in ?MCA.
   poison: {
     method: "mca",
-    activeQual: ["Nausea", "Vomiting", "Abdominals", "Fever", "Diarrhae", "Potato", "Fish", "Mayo", "Courgette", "Cheese", "Icecream"],
+    active: ["Nausea", "Vomiting", "Abdominals", "Fever", "Diarrhae", "Potato", "Fish", "Mayo", "Courgette", "Cheese", "Icecream"],
+    sup: ["Age", "Time", "Sick", "Sex"],
     colour: "Sick",
     csv: `Age,Time,Sick,Sex,Nausea,Vomiting,Abdominals,Fever,Diarrhae,Potato,Fish,Mayo,Courgette,Cheese,Icecream
 9,22,Sick_y,F,Nausea_y,Vomit_n,Abdo_y,Fever_y,Diarrhea_y,Potato_y,Fish_y,Mayo_y,Courg_y,Cheese_y,Icecream_y
@@ -111,23 +114,24 @@ Casarsa,11.36,6.68,14.92,1.94,53.2,15.39,48.66,4.4,58.62,296.12,28,7404,OlympicG
 10,19,Sick_y,M,Nausea_n,Vomit_y,Abdo_y,Fever_y,Diarrhea_n,Potato_y,Fish_y,Mayo_y,Courg_y,Cheese_y,Icecream_y
 7,14,Sick_y,M,Nausea_n,Vomit_y,Abdo_y,Fever_y,Diarrhea_y,Potato_y,Fish_y,Mayo_y,Courg_y,Cheese_y,Icecream_y`,
   },
-  // `children`: answers to an open question by education level, active part (as in ?CA).
+  // `children`: answers to an open question by education level, with the age groups as supplementary columns (as in ?CA).
   children: {
     method: "ca",
-    csv: `,unqualified,cep,bepc,high_school_diploma,university
-money,51,64,32,29,17
-future,53,90,78,75,22
-unemployment,71,111,50,40,11
-circumstances,1,7,5,5,4
-hard,7,11,4,3,2
-economic,7,13,12,11,11
-egoism,21,37,14,26,9
-employment,12,35,19,6,7
-finances,10,7,7,3,1
-war,4,7,7,6,2
-housing,8,22,7,10,5
-fear,25,45,38,38,13
-health,18,27,20,19,9
-work,35,61,29,14,12`,
+    sup: ["thirty", "fifty", "more_fifty"],
+    csv: `,unqualified,cep,bepc,high_school_diploma,university,thirty,fifty,more_fifty
+money,51,64,32,29,17,59,66,70
+future,53,90,78,75,22,115,117,86
+unemployment,71,111,50,40,11,79,88,177
+circumstances,1,7,5,5,4,9,8,5
+hard,7,11,4,3,2,2,17,18
+economic,7,13,12,11,11,18,19,17
+egoism,21,37,14,26,9,14,34,61
+employment,12,35,19,6,7,21,30,28
+finances,10,7,7,3,1,8,12,8
+war,4,7,7,6,2,7,6,13
+housing,8,22,7,10,5,10,27,17
+fear,25,45,38,38,13,48,59,52
+health,18,27,20,19,9,13,29,53
+work,35,61,29,14,12,30,63,58`,
   },
 };

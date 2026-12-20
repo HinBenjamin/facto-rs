@@ -10,6 +10,7 @@ DATA = Path(__file__).parent / "data"
 REF = json.loads((DATA / "children_ca.json").read_text())
 PCA_REF = json.loads((DATA / "decathlon_pca.json").read_text())
 MCA_REF = json.loads((DATA / "poison_mca.json").read_text())
+SUP_REF = json.loads((DATA / "supplementary.json").read_text())
 
 
 def align(got, want):
@@ -71,3 +72,24 @@ def test_mca_matches_factominer(case):
 def test_mca_single_category_raises_value_error():
     with pytest.raises(ValueError, match="variable 1 has a single category"):
         facto_rs.mca([["a", "x"], ["b", "x"], ["a", "x"]])
+
+
+def test_supplementary_elements_match_factominer():
+    """One check per method; the Rust tests cover every output."""
+    ref = SUP_REF["ca"]
+    res = facto_rs.ca(ref["table"], ncp=50, row_sup=ref["row_sup"], col_sup=ref["col_sup"])
+    sign = np.sign(np.sum(res["row_coord"] * np.array(ref["row_coord"]), axis=0))
+    np.testing.assert_allclose(res["row_sup_coord"] * sign, ref["row_sup_coord"], atol=1e-8)
+    np.testing.assert_allclose(res["col_sup_cos2"], ref["col_sup_cos2"], atol=1e-8)
+
+    ref = SUP_REF["pca"]
+    quali = [["Decastar" if c == 0 else "OlympicG"] for (c,) in ref["quali"]]
+    res = facto_rs.pca(ref["data"], ncp=50, quanti_sup=ref["quanti"], quali_sup=quali)
+    assert res["quali_sup_categories"] == [(0, "Decastar"), (0, "OlympicG")]
+    np.testing.assert_allclose(res["quanti_sup_cos2"], ref["scaled"]["quanti_sup"]["cos2"], atol=1e-8)
+    np.testing.assert_allclose(res["quali_sup_eta2"], ref["scaled"]["quali_sup"]["eta2"], atol=1e-8)
+
+    ref = SUP_REF["mca"]
+    res = facto_rs.mca(ref["codes"], ncp=50, quanti_sup=ref["quanti"], quali_sup=ref["quali"])
+    np.testing.assert_allclose(res["quali_sup_cos2"], ref["quali_sup"]["cos2"], atol=1e-8)
+    np.testing.assert_allclose(res["quanti_sup_cos2"], ref["quanti_sup"]["cos2"], atol=1e-8)

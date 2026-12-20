@@ -74,3 +74,36 @@ mca <- list(
   wide = mca_case(poison[19:26, 5:15])
 )
 write_json(mca, "tests/data/poison_mca.json", digits = NA, auto_unbox = TRUE, pretty = TRUE)
+
+# Supplementary elements, with the examples of ?CA, ?PCA and ?MCA.
+codes <- function(x) unname(sapply(x, as.integer) - 1L)
+m <- function(x) unname(as.matrix(x))
+sup_quanti <- function(s) list(coord = m(s$coord), cor = m(if (is.null(s$cor)) s$coord else s$cor), cos2 = m(if (is.null(s$cos2)) s$coord^2 else s$cos2))  # MCA gives coord only: cos2 = cor²
+sup_quali <- function(s) list(coord = m(s$coord), cos2 = m(s$cos2), v_test = m(s$v.test), eta2 = m(s$eta2))
+sup_pca <- function(scale) {
+  res <- PCA(decathlon, quanti.sup = 11:12, quali.sup = 13, scale.unit = scale, ncp = 50, graph = FALSE)
+  list(scale = scale, quanti_sup = sup_quanti(res$quanti.sup), quali_sup = sup_quali(res$quali.sup),
+       ind_coord = unname(res$ind$coord))
+}
+ca_sup <- CA(children, row.sup = 15:18, col.sup = 6:8, ncp = 50, graph = FALSE)
+mca_sup <- MCA(poison, quanti.sup = 1:2, quali.sup = 3:4, ncp = 50, graph = FALSE)
+sup <- list(
+  factominer = as.character(packageVersion("FactoMineR")),
+  pca = list(
+    data = unname(as.matrix(decathlon[, 1:10])), quanti = unname(as.matrix(decathlon[, 11:12])),
+    quali = codes(decathlon[, 13, drop = FALSE]),
+    scaled = sup_pca(TRUE), unscaled = sup_pca(FALSE)
+  ),
+  ca = list(
+    table = unname(as.matrix(children[1:14, 1:5])), row_sup = unname(as.matrix(children[15:18, 1:5])),
+    col_sup = unname(as.matrix(children[1:14, 6:8])), row_coord = unname(ca_sup$row$coord),
+    row_sup_coord = unname(ca_sup$row.sup$coord), row_sup_cos2 = unname(ca_sup$row.sup$cos2),
+    col_sup_coord = unname(ca_sup$col.sup$coord), col_sup_cos2 = unname(ca_sup$col.sup$cos2)
+  ),
+  mca = list(
+    codes = codes(poison[, 5:15]), quanti = unname(as.matrix(poison[, 1:2])), quali = codes(poison[, 3:4]),
+    ind_coord = unname(mca_sup$ind$coord),
+    quanti_sup = sup_quanti(mca_sup$quanti.sup), quali_sup = sup_quali(mca_sup$quali.sup)
+  )
+)
+write_json(sup, "tests/data/supplementary.json", digits = NA, auto_unbox = TRUE, pretty = TRUE)

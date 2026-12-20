@@ -21,6 +21,16 @@ pub struct Ca {
     pub col_coord: DMatrix<f64>,
     pub col_contrib: DMatrix<f64>,
     pub col_cos2: DMatrix<f64>,
+    /// Supplementary rows and columns, when [`ca_with`] was given some.
+    pub row_sup: Option<SupProjection>,
+    pub col_sup: Option<SupProjection>,
+}
+
+/// Coordinates and quality of supplementary rows or columns of a correspondence analysis.
+#[derive(Debug, Clone)]
+pub struct SupProjection {
+    pub coord: DMatrix<f64>,
+    pub cos2: DMatrix<f64>,
 }
 
 /// Correspondence analysis of a contingency table, keeping `ncp` dimensions.
@@ -28,6 +38,18 @@ pub struct Ca {
 /// The table must be at least 2x2, with finite non-negative counts and no
 /// empty row or column.
 pub fn ca(table: &DMatrix<f64>, ncp: usize) -> Result<Ca, String> {
+    ca_with(table, ncp, None, None)
+}
+
+/// [`ca`] with supplementary rows (one per row of `row_sup`, with the table's
+/// columns) and columns (one per column of `col_sup`, with the table's rows),
+/// placed on the axes without taking part in them.
+pub fn ca_with(
+    table: &DMatrix<f64>,
+    ncp: usize,
+    row_sup: Option<&DMatrix<f64>>,
+    col_sup: Option<&DMatrix<f64>>,
+) -> Result<Ca, String> {
     let (n_rows, n_cols) = table.shape();
     if n_rows < 2 || n_cols < 2 {
         return Err(format!("table must be at least 2x2, got {n_rows}x{n_cols}"));
@@ -81,7 +103,10 @@ pub fn ca(table: &DMatrix<f64>, ncp: usize) -> Result<Ca, String> {
     let row_cos2 = DMatrix::from_fn(n_rows, ncp, |i, d| row_coord[(i, d)].powi(2) / row_dist2[i]);
     let col_cos2 = DMatrix::from_fn(n_cols, ncp, |j, d| col_coord[(j, d)].powi(2) / col_dist2[j]);
 
-    Ok(Ca { eig, row_coord, row_contrib, row_cos2, col_coord, col_contrib, col_cos2 })
+    let row_sup = row_sup.map(|m| sup_projection(m, &col_coord, &eig, &c, "row")).transpose()?;
+    let col_sup = col_sup.map(|m| sup_projection(&m.transpose(), &row_coord, &eig, &r, "column")).transpose()?;
+
+    Ok(Ca { eig, row_coord, row_contrib, row_cos2, col_coord, col_contrib, col_cos2, row_sup, col_sup })
 }
 
 /// Result of a principal component analysis, laid out like FactoMineR's `PCA()`.
@@ -100,6 +125,40 @@ pub struct Pca {
     pub var_cor: DMatrix<f64>,
     pub var_contrib: DMatrix<f64>,
     pub var_cos2: DMatrix<f64>,
+    /// Supplementary variables, when [`pca_with`] was given some.
+    pub quanti_sup: Option<QuantiSup>,
+    pub quali_sup: Option<QualiSup>,
+}
+
+/// Supplementary variables, measured on the same individuals as the active ones,
+/// placed on the axes without taking part in them.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Supplementary<'a> {
+    /// Numeric variables, one per column.
+    pub quanti: Option<&'a DMatrix<f64>>,
+    /// Qualitative variables as category numbers, one per column.
+    pub quali: Option<&'a DMatrix<usize>>,
+}
+
+/// Supplementary numeric variables: one row per variable.
+#[derive(Debug, Clone)]
+pub struct QuantiSup {
+    pub coord: DMatrix<f64>,
+    /// Correlation with each dimension (equals `coord`, except in an unstandardised PCA).
+    pub cor: DMatrix<f64>,
+    pub cos2: DMatrix<f64>,
+}
+
+/// Supplementary qualitative variables: one row per category, in the order of
+/// `categories`, except `eta2` which has one row per variable.
+#[derive(Debug, Clone)]
+pub struct QualiSup {
+    /// `(variable, code)` of each category, variable by variable, codes ascending.
+    pub categories: Vec<(usize, usize)>,
+    pub coord: DMatrix<f64>,
+    pub cos2: DMatrix<f64>,
+    pub v_test: DMatrix<f64>,
+    pub eta2: DMatrix<f64>,
 }
 
 /// Principal component analysis of `data` (individuals in rows, variables in
@@ -109,6 +168,12 @@ pub struct Pca {
 /// The data must be at least 2x2, finite, with no constant column. Individuals
 /// all weigh the same; standard deviations divide by n, as in FactoMineR.
 pub fn pca(data: &DMatrix<f64>, scale: bool, ncp: usize) -> Result<Pca, String> {
+    pca_with(data, scale, ncp, Supplementary::default())
+}
+
+/// [`pca`] with supplementary variables. A supplementary category sits at the
+/// barycentre of its individuals.
+pub fn pca_with(data: &DMatrix<f64>, scale: bool, ncp: usize, sup: Supplementary) -> Result<Pca, String> {
     let (n, p) = data.shape();
     if n < 2 || p < 2 {
         return Err(format!("table must be at least 2x2, got {n}x{p}"));
@@ -151,7 +216,24 @@ pub fn pca(data: &DMatrix<f64>, scale: bool, ncp: usize) -> Result<Pca, String> 
     let var_cor = DMatrix::from_fn(p, ncp, |j, d| var_coord[(j, d)] / var_sd[j]);
     let var_cos2 = var_cor.map(|r| r * r);
 
-    Ok(Pca { eig, ind_coord, ind_contrib, ind_cos2, var_coord, var_cor, var_contrib, var_cos2 })
+    let quanti_sup = sup
+        .quanti
+        .map(|x| {
+            let (cor, sd) = sup_correlations(x, &ind_coord, &eig)?;
+            let coord = if scale { cor.clone() } else { DMatrix::from_fn(cor.nrows(), ncp, |j, d| cor[(j, d)] * sd[j]) };
+            Ok::<_, String>(QuantiSup { coord, cos2: cor.map(|r| r * r), cor })
+        })
+        .transpose()?;
+    // A category's distance to the centre, in the space of all the dimensions.
+    let quali_sup = sup
+        .quali
+        .map(|q| quali_sup(q, &ind_coord, &eig, false, |members| {
+            let m = members.len() as f64;
+            (0..p).map(|j| (members.iter().map(|&i| z[(i, j)]).sum::<f64>() / m).powi(2)).sum()
+        }))
+        .transpose()?;
+
+    Ok(Pca { eig, ind_coord, ind_contrib, ind_cos2, var_coord, var_cor, var_contrib, var_cos2, quanti_sup, quali_sup })
 }
 
 /// Result of a multiple correspondence analysis, laid out like FactoMineR's `MCA()`.
@@ -174,6 +256,9 @@ pub struct Mca {
     pub var_v_test: DMatrix<f64>,
     /// Correlation ratio of each variable with each dimension.
     pub eta2: DMatrix<f64>,
+    /// Supplementary variables, when [`mca_with`] was given some.
+    pub quanti_sup: Option<QuantiSup>,
+    pub quali_sup: Option<QualiSup>,
 }
 
 /// Multiple correspondence analysis of qualitative data, keeping `ncp` dimensions.
@@ -183,20 +268,17 @@ pub struct Mca {
 /// be at least 2 individuals and 2 variables, each variable with 2 categories or
 /// more. This is the correspondence analysis of the complete disjunctive table.
 pub fn mca(codes: &DMatrix<usize>, ncp: usize) -> Result<Mca, String> {
+    mca_with(codes, ncp, Supplementary::default())
+}
+
+/// [`mca`] with supplementary variables: numeric ones are placed by their
+/// correlations, categories at the barycentre of their individuals.
+pub fn mca_with(codes: &DMatrix<usize>, ncp: usize, sup: Supplementary) -> Result<Mca, String> {
     let (n, q) = codes.shape();
     if n < 2 || q < 2 {
         return Err(format!("table must be at least 2x2, got {n}x{q}"));
     }
-    let mut categories = Vec::new();
-    for v in 0..q {
-        let mut levels: Vec<usize> = codes.column(v).iter().copied().collect();
-        levels.sort_unstable();
-        levels.dedup();
-        if levels.len() < 2 {
-            return Err(format!("variable {v} has a single category"));
-        }
-        categories.extend(levels.into_iter().map(|c| (v, c)));
-    }
+    let categories = categories_of(codes).map_err(|v| format!("variable {v} has a single category"))?;
     let k = categories.len();
     let mut z = DMatrix::zeros(n, k);
     for i in 0..n {
@@ -221,6 +303,19 @@ pub fn mca(codes: &DMatrix<usize>, ncp: usize) -> Result<Mca, String> {
         }
     }
 
+    let quanti_sup = sup
+        .quanti
+        .map(|x| {
+            let (cor, _) = sup_correlations(x, &res.row_coord, &res.eig)?;
+            Ok::<_, String>(QuantiSup { coord: cor.clone(), cos2: cor.map(|r| r * r), cor })
+        })
+        .transpose()?;
+    // A supplementary category is a supplementary column of the disjunctive table.
+    let quali_sup = sup
+        .quali
+        .map(|qs| quali_sup(qs, &res.row_coord, &res.eig, true, |members| nf / members.len() as f64 - 1.0))
+        .transpose()?;
+
     Ok(Mca {
         eig: res.eig.rows(0, dims).into_owned(),
         ind_coord: res.row_coord,
@@ -232,7 +327,122 @@ pub fn mca(codes: &DMatrix<usize>, ncp: usize) -> Result<Mca, String> {
         var_cos2: res.col_cos2,
         var_v_test,
         eta2,
+        quanti_sup,
+        quali_sup,
     })
+}
+
+/// Each variable's categories, sorted; `Err(variable)` when one has a single category.
+fn categories_of(codes: &DMatrix<usize>) -> Result<Vec<(usize, usize)>, usize> {
+    let mut categories = Vec::new();
+    for v in 0..codes.ncols() {
+        let mut levels: Vec<usize> = codes.column(v).iter().copied().collect();
+        levels.sort_unstable();
+        levels.dedup();
+        if levels.len() < 2 {
+            return Err(v);
+        }
+        categories.extend(levels.into_iter().map(|c| (v, c)));
+    }
+    Ok(categories)
+}
+
+/// Supplementary profiles (rows of `m`, over the categories whose `masses` and
+/// `coords` are given) placed by the transition formula.
+fn sup_projection(
+    m: &DMatrix<f64>,
+    coords: &DMatrix<f64>,
+    eig: &DVector<f64>,
+    masses: &DVector<f64>,
+    what: &str,
+) -> Result<SupProjection, String> {
+    if m.ncols() != masses.len() {
+        return Err(format!("supplementary {what}s must have {} values each, got {}", masses.len(), m.ncols()));
+    }
+    if m.iter().any(|&x| !x.is_finite() || x < 0.0) {
+        return Err(format!("supplementary {what}s must contain finite, non-negative values"));
+    }
+    let ncp = coords.ncols();
+    let mut coord = DMatrix::zeros(m.nrows(), ncp);
+    let mut cos2 = DMatrix::zeros(m.nrows(), ncp);
+    for i in 0..m.nrows() {
+        let total = m.row(i).sum();
+        if total == 0.0 {
+            return Err(format!("supplementary {what} {i} is empty"));
+        }
+        let profile: Vec<f64> = m.row(i).iter().map(|x| x / total).collect();
+        let dist2: f64 = profile.iter().zip(masses.iter()).map(|(f, w)| (f - w).powi(2) / w).sum();
+        for d in 0..ncp {
+            coord[(i, d)] = profile.iter().enumerate().map(|(j, f)| f * coords[(j, d)]).sum::<f64>() / eig[d].sqrt();
+            cos2[(i, d)] = coord[(i, d)].powi(2) / dist2;
+        }
+    }
+    Ok(SupProjection { coord, cos2 })
+}
+
+/// Correlation of each column of `x` with each dimension, and each column's
+/// standard deviation (dividing by n). Individuals' coordinates have mean 0 and
+/// variance `eig[d]`.
+fn sup_correlations(x: &DMatrix<f64>, ind_coord: &DMatrix<f64>, eig: &DVector<f64>) -> Result<(DMatrix<f64>, Vec<f64>), String> {
+    let n = ind_coord.nrows();
+    if x.nrows() != n {
+        return Err(format!("supplementary variables must have {n} rows, got {}", x.nrows()));
+    }
+    if x.iter().any(|v| !v.is_finite()) {
+        return Err("supplementary variables must contain finite values".into());
+    }
+    let nf = n as f64;
+    let mut sd = Vec::with_capacity(x.ncols());
+    let mut cor = DMatrix::zeros(x.ncols(), ind_coord.ncols());
+    for j in 0..x.ncols() {
+        if x.column(j).max() == x.column(j).min() {
+            return Err(format!("supplementary variable {j} is constant"));
+        }
+        let mean = x.column(j).mean();
+        let s = (x.column(j).iter().map(|v| (v - mean).powi(2)).sum::<f64>() / nf).sqrt();
+        for d in 0..ind_coord.ncols() {
+            let cov = (0..n).map(|i| (x[(i, j)] - mean) * ind_coord[(i, d)]).sum::<f64>() / nf;
+            cor[(j, d)] = cov / (s * eig[d].sqrt());
+        }
+        sd.push(s);
+    }
+    Ok((cor, sd))
+}
+
+/// Supplementary categories at the barycentre of their individuals, divided by
+/// sqrt(eigenvalue) when `per_sqrt_eig` (MCA). `dist2` gives a category's squared
+/// distance to the centre from its members.
+fn quali_sup(
+    codes: &DMatrix<usize>,
+    ind_coord: &DMatrix<f64>,
+    eig: &DVector<f64>,
+    per_sqrt_eig: bool,
+    dist2: impl Fn(&[usize]) -> f64,
+) -> Result<QualiSup, String> {
+    let (n, ncp) = ind_coord.shape();
+    if codes.nrows() != n {
+        return Err(format!("supplementary variables must have {n} rows, got {}", codes.nrows()));
+    }
+    let categories = categories_of(codes).map_err(|v| format!("supplementary variable {v} has a single category"))?;
+    let nf = n as f64;
+    let mut coord = DMatrix::zeros(categories.len(), ncp);
+    let mut cos2 = DMatrix::zeros(categories.len(), ncp);
+    let mut v_test = DMatrix::zeros(categories.len(), ncp);
+    let mut eta2 = DMatrix::zeros(codes.ncols(), ncp);
+    for (c, &(v, code)) in categories.iter().enumerate() {
+        let members: Vec<usize> = (0..n).filter(|&i| codes[(i, v)] == code).collect();
+        let nk = members.len() as f64;
+        let d2 = dist2(&members);
+        for d in 0..ncp {
+            let bary = members.iter().map(|&i| ind_coord[(i, d)]).sum::<f64>() / nk;
+            let scaled = bary / eig[d].sqrt();
+            coord[(c, d)] = if per_sqrt_eig { scaled } else { bary };
+            cos2[(c, d)] = coord[(c, d)].powi(2) / d2;
+            v_test[(c, d)] = scaled * ((nf - 1.0) * nk / (nf - nk)).sqrt();
+            eta2[(v, d)] += nk / nf * scaled.powi(2);
+        }
+    }
+    Ok(QualiSup { categories, coord, cos2, v_test, eta2 })
 }
 
 /// Eigenvalues of `sᵀs` (largest first, all of them) and its first `ncp` eigenvectors.
@@ -247,6 +457,7 @@ fn gram_axes(s: &DMatrix<f64>, ncp: usize) -> (DVector<f64>, DMatrix<f64>) {
 
 #[cfg(feature = "python")]
 mod python {
+    use crate::{QualiSup, QuantiSup, SupProjection, Supplementary};
     use nalgebra::DMatrix;
     use numpy::ndarray::Array2;
     use numpy::{AllowTypeChange, PyArray1, PyArrayLike2, ToPyArray};
@@ -254,72 +465,24 @@ mod python {
     use pyo3::prelude::*;
     use pyo3::types::PyDict;
 
+    type Rows<'py> = Vec<Vec<Bound<'py, PyAny>>>;
+
     fn to_numpy<'py>(py: Python<'py>, m: &DMatrix<f64>) -> Bound<'py, numpy::PyArray2<f64>> {
         Array2::from_shape_fn((m.nrows(), m.ncols()), |(i, j)| m[(i, j)]).to_pyarray(py)
     }
 
-    /// Correspondence analysis of a contingency table (any 2-D array-like).
-    ///
-    /// Returns a dict of numpy arrays: eig, row_coord, row_contrib, row_cos2,
-    /// col_coord, col_contrib, col_cos2.
-    #[pyfunction]
-    #[pyo3(signature = (table, ncp = 5))]
-    fn ca<'py>(
-        py: Python<'py>,
-        table: PyArrayLike2<'py, f64, AllowTypeChange>,
-        ncp: usize,
-    ) -> PyResult<Bound<'py, PyDict>> {
-        let res = crate::ca(&to_matrix(&table), ncp).map_err(PyValueError::new_err)?;
-        to_dict(py, &res.eig, &[
-            ("row_coord", &res.row_coord),
-            ("row_contrib", &res.row_contrib),
-            ("row_cos2", &res.row_cos2),
-            ("col_coord", &res.col_coord),
-            ("col_contrib", &res.col_contrib),
-            ("col_cos2", &res.col_cos2),
-        ])
+    fn to_matrix(a: &PyArrayLike2<'_, f64, AllowTypeChange>) -> DMatrix<f64> {
+        let a = a.as_array();
+        DMatrix::from_fn(a.nrows(), a.ncols(), |i, j| a[[i, j]])
     }
 
-    /// Principal component analysis (individuals in rows, variables in columns).
-    ///
-    /// With `scale=True` (the default, as in FactoMineR) variables are
-    /// standardised. Returns a dict of numpy arrays: eig, ind_coord,
-    /// ind_contrib, ind_cos2, var_coord, var_cor, var_contrib, var_cos2.
-    #[pyfunction]
-    #[pyo3(signature = (data, scale = true, ncp = 5))]
-    fn pca<'py>(
-        py: Python<'py>,
-        data: PyArrayLike2<'py, f64, AllowTypeChange>,
-        scale: bool,
-        ncp: usize,
-    ) -> PyResult<Bound<'py, PyDict>> {
-        let res = crate::pca(&to_matrix(&data), scale, ncp).map_err(PyValueError::new_err)?;
-        to_dict(py, &res.eig, &[
-            ("ind_coord", &res.ind_coord),
-            ("ind_contrib", &res.ind_contrib),
-            ("ind_cos2", &res.ind_cos2),
-            ("var_coord", &res.var_coord),
-            ("var_cor", &res.var_cor),
-            ("var_contrib", &res.var_contrib),
-            ("var_cos2", &res.var_cos2),
-        ])
-    }
-
-    /// Multiple correspondence analysis of qualitative data.
-    ///
-    /// `data` is a sequence of rows (a list of lists, a numpy array, a
-    /// DataFrame's `.values`); each value is read with `str()`, so missing
-    /// values form their own category. Returns a dict: eig, ind_coord,
-    /// ind_contrib, ind_cos2, categories (a list of `(variable index, level)`),
-    /// var_coord, var_contrib, var_cos2, var_v_test (one row per category) and
-    /// eta2 (one row per variable).
-    #[pyfunction]
-    #[pyo3(signature = (data, ncp = 5))]
-    fn mca<'py>(py: Python<'py>, data: Vec<Vec<Bound<'py, PyAny>>>, ncp: usize) -> PyResult<Bound<'py, PyDict>> {
-        let n = data.len();
-        let q = data.first().map_or(0, Vec::len);
+    /// Rows of values, read with `str()`, as category codes: a code is the
+    /// position of the value among its variable's sorted levels.
+    fn encode(rows: &Rows<'_>) -> PyResult<(DMatrix<usize>, Vec<Vec<String>>)> {
+        let n = rows.len();
+        let q = rows.first().map_or(0, Vec::len);
         let mut cells = Vec::with_capacity(n * q);
-        for (i, row) in data.iter().enumerate() {
+        for (i, row) in rows.iter().enumerate() {
             if row.len() != q {
                 return Err(PyValueError::new_err(format!("row {i} has {} values, row 0 has {q}", row.len())));
             }
@@ -327,7 +490,6 @@ mod python {
                 cells.push(x.str()?.to_string());
             }
         }
-        // Each variable's levels, sorted; a cell's code is its level's position.
         let levels: Vec<Vec<String>> = (0..q)
             .map(|v| {
                 let mut l: Vec<String> = (0..n).map(|i| cells[i * q + v].clone()).collect();
@@ -337,25 +499,7 @@ mod python {
             })
             .collect();
         let codes = DMatrix::from_fn(n, q, |i, v| levels[v].binary_search(&cells[i * q + v]).expect("level listed above"));
-        let res = crate::mca(&codes, ncp).map_err(PyValueError::new_err)?;
-        let out = to_dict(py, &res.eig, &[
-            ("ind_coord", &res.ind_coord),
-            ("ind_contrib", &res.ind_contrib),
-            ("ind_cos2", &res.ind_cos2),
-            ("var_coord", &res.var_coord),
-            ("var_contrib", &res.var_contrib),
-            ("var_cos2", &res.var_cos2),
-            ("var_v_test", &res.var_v_test),
-            ("eta2", &res.eta2),
-        ])?;
-        let categories: Vec<(usize, &str)> = res.categories.iter().map(|&(v, c)| (v, levels[v][c].as_str())).collect();
-        out.set_item("categories", categories)?;
-        Ok(out)
-    }
-
-    fn to_matrix(a: &PyArrayLike2<'_, f64, AllowTypeChange>) -> DMatrix<f64> {
-        let a = a.as_array();
-        DMatrix::from_fn(a.nrows(), a.ncols(), |i, j| a[[i, j]])
+        Ok((codes, levels))
     }
 
     fn to_dict<'py>(
@@ -371,6 +515,141 @@ mod python {
         Ok(out)
     }
 
+    fn add_projection(py: Python<'_>, out: &Bound<'_, PyDict>, prefix: &str, s: &Option<SupProjection>) -> PyResult<()> {
+        if let Some(s) = s {
+            out.set_item(format!("{prefix}_coord"), to_numpy(py, &s.coord))?;
+            out.set_item(format!("{prefix}_cos2"), to_numpy(py, &s.cos2))?;
+        }
+        Ok(())
+    }
+
+    fn add_sup(
+        py: Python<'_>,
+        out: &Bound<'_, PyDict>,
+        quanti: &Option<QuantiSup>,
+        quali: &Option<QualiSup>,
+        levels: Option<&Vec<Vec<String>>>,
+    ) -> PyResult<()> {
+        if let Some(s) = quanti {
+            out.set_item("quanti_sup_coord", to_numpy(py, &s.coord))?;
+            out.set_item("quanti_sup_cor", to_numpy(py, &s.cor))?;
+            out.set_item("quanti_sup_cos2", to_numpy(py, &s.cos2))?;
+        }
+        if let (Some(s), Some(levels)) = (quali, levels) {
+            let categories: Vec<(usize, &str)> = s.categories.iter().map(|&(v, c)| (v, levels[v][c].as_str())).collect();
+            out.set_item("quali_sup_categories", categories)?;
+            out.set_item("quali_sup_coord", to_numpy(py, &s.coord))?;
+            out.set_item("quali_sup_cos2", to_numpy(py, &s.cos2))?;
+            out.set_item("quali_sup_v_test", to_numpy(py, &s.v_test))?;
+            out.set_item("quali_sup_eta2", to_numpy(py, &s.eta2))?;
+        }
+        Ok(())
+    }
+
+    /// Correspondence analysis of a contingency table (any 2-D array-like).
+    ///
+    /// Returns a dict of numpy arrays: eig, row_coord, row_contrib, row_cos2,
+    /// col_coord, col_contrib, col_cos2. Supplementary rows (`row_sup`, with the
+    /// table's columns) and columns (`col_sup`, with the table's rows) add
+    /// row_sup_coord, row_sup_cos2, col_sup_coord, col_sup_cos2.
+    #[pyfunction]
+    #[pyo3(signature = (table, ncp = 5, row_sup = None, col_sup = None))]
+    fn ca<'py>(
+        py: Python<'py>,
+        table: PyArrayLike2<'py, f64, AllowTypeChange>,
+        ncp: usize,
+        row_sup: Option<PyArrayLike2<'py, f64, AllowTypeChange>>,
+        col_sup: Option<PyArrayLike2<'py, f64, AllowTypeChange>>,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let (rs, cs) = (row_sup.as_ref().map(to_matrix), col_sup.as_ref().map(to_matrix));
+        let res = crate::ca_with(&to_matrix(&table), ncp, rs.as_ref(), cs.as_ref()).map_err(PyValueError::new_err)?;
+        let out = to_dict(py, &res.eig, &[
+            ("row_coord", &res.row_coord),
+            ("row_contrib", &res.row_contrib),
+            ("row_cos2", &res.row_cos2),
+            ("col_coord", &res.col_coord),
+            ("col_contrib", &res.col_contrib),
+            ("col_cos2", &res.col_cos2),
+        ])?;
+        add_projection(py, &out, "row_sup", &res.row_sup)?;
+        add_projection(py, &out, "col_sup", &res.col_sup)?;
+        Ok(out)
+    }
+
+    /// Principal component analysis (individuals in rows, variables in columns).
+    ///
+    /// With `scale=True` (the default, as in FactoMineR) variables are
+    /// standardised. Returns a dict of numpy arrays: eig, ind_coord,
+    /// ind_contrib, ind_cos2, var_coord, var_cor, var_contrib, var_cos2.
+    /// Supplementary numeric variables (`quanti_sup`, a 2-D array-like) add
+    /// quanti_sup_coord, _cor, _cos2; supplementary qualitative ones (`quali_sup`,
+    /// rows of values read with `str()`) add quali_sup_categories, _coord,
+    /// _cos2, _v_test and _eta2.
+    #[pyfunction]
+    #[pyo3(signature = (data, scale = true, ncp = 5, quanti_sup = None, quali_sup = None))]
+    fn pca<'py>(
+        py: Python<'py>,
+        data: PyArrayLike2<'py, f64, AllowTypeChange>,
+        scale: bool,
+        ncp: usize,
+        quanti_sup: Option<PyArrayLike2<'py, f64, AllowTypeChange>>,
+        quali_sup: Option<Rows<'py>>,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let quanti = quanti_sup.as_ref().map(to_matrix);
+        let quali = quali_sup.as_ref().map(encode).transpose()?;
+        let sup = Supplementary { quanti: quanti.as_ref(), quali: quali.as_ref().map(|(c, _)| c) };
+        let res = crate::pca_with(&to_matrix(&data), scale, ncp, sup).map_err(PyValueError::new_err)?;
+        let out = to_dict(py, &res.eig, &[
+            ("ind_coord", &res.ind_coord),
+            ("ind_contrib", &res.ind_contrib),
+            ("ind_cos2", &res.ind_cos2),
+            ("var_coord", &res.var_coord),
+            ("var_cor", &res.var_cor),
+            ("var_contrib", &res.var_contrib),
+            ("var_cos2", &res.var_cos2),
+        ])?;
+        add_sup(py, &out, &res.quanti_sup, &res.quali_sup, quali.as_ref().map(|(_, l)| l))?;
+        Ok(out)
+    }
+
+    /// Multiple correspondence analysis of qualitative data.
+    ///
+    /// `data` is a sequence of rows (a list of lists, a numpy array, a
+    /// DataFrame's `.values`); each value is read with `str()`, so missing
+    /// values form their own category. Returns a dict: eig, ind_coord,
+    /// ind_contrib, ind_cos2, categories (a list of `(variable index, level)`),
+    /// var_coord, var_contrib, var_cos2, var_v_test (one row per category) and
+    /// eta2 (one row per variable). `quanti_sup` and `quali_sup` work as in `pca`.
+    #[pyfunction]
+    #[pyo3(signature = (data, ncp = 5, quanti_sup = None, quali_sup = None))]
+    fn mca<'py>(
+        py: Python<'py>,
+        data: Rows<'py>,
+        ncp: usize,
+        quanti_sup: Option<PyArrayLike2<'py, f64, AllowTypeChange>>,
+        quali_sup: Option<Rows<'py>>,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let (codes, levels) = encode(&data)?;
+        let quanti = quanti_sup.as_ref().map(to_matrix);
+        let quali = quali_sup.as_ref().map(encode).transpose()?;
+        let sup = Supplementary { quanti: quanti.as_ref(), quali: quali.as_ref().map(|(c, _)| c) };
+        let res = crate::mca_with(&codes, ncp, sup).map_err(PyValueError::new_err)?;
+        let out = to_dict(py, &res.eig, &[
+            ("ind_coord", &res.ind_coord),
+            ("ind_contrib", &res.ind_contrib),
+            ("ind_cos2", &res.ind_cos2),
+            ("var_coord", &res.var_coord),
+            ("var_contrib", &res.var_contrib),
+            ("var_cos2", &res.var_cos2),
+            ("var_v_test", &res.var_v_test),
+            ("eta2", &res.eta2),
+        ])?;
+        let categories: Vec<(usize, &str)> = res.categories.iter().map(|&(v, c)| (v, levels[v][c].as_str())).collect();
+        out.set_item("categories", categories)?;
+        add_sup(py, &out, &res.quanti_sup, &res.quali_sup, quali.as_ref().map(|(_, l)| l))?;
+        Ok(out)
+    }
+
     #[pymodule]
     fn facto_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
         m.add_function(wrap_pyfunction!(ca, m)?)?;
@@ -383,12 +662,59 @@ mod python {
 
 #[cfg(feature = "wasm")]
 mod wasm {
+    use crate::{QualiSup, QuantiSup, SupProjection, Supplementary};
     use nalgebra::DMatrix;
     use wasm_bindgen::prelude::*;
 
     /// Row-major flattening, the layout JavaScript code expects.
     fn flat(m: &DMatrix<f64>) -> Vec<f64> {
         m.transpose().as_slice().to_vec()
+    }
+
+    fn from_rows<T: nalgebra::Scalar + Copy>(values: &[T], n_rows: usize, n_cols: usize) -> Result<DMatrix<T>, String> {
+        if values.len() != n_rows * n_cols {
+            return Err(format!("expected {} values, got {}", n_rows * n_cols, values.len()));
+        }
+        Ok(DMatrix::from_row_slice(n_rows, n_cols, values))
+    }
+
+    /// An optional row-major matrix: none when it has no columns.
+    fn optional<T: nalgebra::Scalar + Copy>(values: &[T], n_rows: usize, n_cols: usize) -> Result<Option<DMatrix<T>>, String> {
+        if n_cols == 0 { Ok(None) } else { from_rows(values, n_rows, n_cols).map(Some) }
+    }
+
+    fn sup_field<T>(s: &Option<T>, f: impl Fn(&T) -> &DMatrix<f64>) -> Vec<f64> {
+        s.as_ref().map_or_else(Vec::new, |s| flat(f(s)))
+    }
+
+    /// Supplementary variables' getters, shared by PCA and MCA results; empty when none were given.
+    macro_rules! sup_getters {
+        ($t:ty) => {
+            #[wasm_bindgen]
+            impl $t {
+                #[wasm_bindgen(getter, js_name = quantiSupCoord)]
+                pub fn quanti_sup_coord(&self) -> Vec<f64> { sup_field(&self.0.quanti_sup, |s: &QuantiSup| &s.coord) }
+                #[wasm_bindgen(getter, js_name = quantiSupCor)]
+                pub fn quanti_sup_cor(&self) -> Vec<f64> { sup_field(&self.0.quanti_sup, |s: &QuantiSup| &s.cor) }
+                #[wasm_bindgen(getter, js_name = quantiSupCos2)]
+                pub fn quanti_sup_cos2(&self) -> Vec<f64> { sup_field(&self.0.quanti_sup, |s: &QuantiSup| &s.cos2) }
+                /// `[variable, code, variable, code, …]`, one pair per supplementary category.
+                #[wasm_bindgen(getter, js_name = qualiSupCategories)]
+                pub fn quali_sup_categories(&self) -> Vec<u32> {
+                    self.0.quali_sup.as_ref().map_or_else(Vec::new, |s| {
+                        s.categories.iter().flat_map(|&(v, c)| [v as u32, c as u32]).collect()
+                    })
+                }
+                #[wasm_bindgen(getter, js_name = qualiSupCoord)]
+                pub fn quali_sup_coord(&self) -> Vec<f64> { sup_field(&self.0.quali_sup, |s: &QualiSup| &s.coord) }
+                #[wasm_bindgen(getter, js_name = qualiSupCos2)]
+                pub fn quali_sup_cos2(&self) -> Vec<f64> { sup_field(&self.0.quali_sup, |s: &QualiSup| &s.cos2) }
+                #[wasm_bindgen(getter, js_name = qualiSupVTest)]
+                pub fn quali_sup_v_test(&self) -> Vec<f64> { sup_field(&self.0.quali_sup, |s: &QualiSup| &s.v_test) }
+                #[wasm_bindgen(getter, js_name = qualiSupEta2)]
+                pub fn quali_sup_eta2(&self) -> Vec<f64> { sup_field(&self.0.quali_sup, |s: &QualiSup| &s.eta2) }
+            }
+        };
     }
 
     /// Result of [`ca`]; matrices come back row-major, `ncp` values per row.
@@ -413,19 +739,28 @@ mod wasm {
         pub fn col_contrib(&self) -> Vec<f64> { flat(&self.0.col_contrib) }
         #[wasm_bindgen(getter, js_name = colCos2)]
         pub fn col_cos2(&self) -> Vec<f64> { flat(&self.0.col_cos2) }
+        #[wasm_bindgen(getter, js_name = rowSupCoord)]
+        pub fn row_sup_coord(&self) -> Vec<f64> { sup_field(&self.0.row_sup, |s: &SupProjection| &s.coord) }
+        #[wasm_bindgen(getter, js_name = rowSupCos2)]
+        pub fn row_sup_cos2(&self) -> Vec<f64> { sup_field(&self.0.row_sup, |s: &SupProjection| &s.cos2) }
+        #[wasm_bindgen(getter, js_name = colSupCoord)]
+        pub fn col_sup_coord(&self) -> Vec<f64> { sup_field(&self.0.col_sup, |s: &SupProjection| &s.coord) }
+        #[wasm_bindgen(getter, js_name = colSupCos2)]
+        pub fn col_sup_cos2(&self) -> Vec<f64> { sup_field(&self.0.col_sup, |s: &SupProjection| &s.cos2) }
     }
 
-    fn from_rows(table: &[f64], n_rows: usize, n_cols: usize) -> Result<DMatrix<f64>, String> {
-        if table.len() != n_rows * n_cols {
-            return Err(format!("expected {} values, got {}", n_rows * n_cols, table.len()));
-        }
-        Ok(DMatrix::from_row_slice(n_rows, n_cols, table))
-    }
-
-    /// Correspondence analysis of a row-major `n_rows` x `n_cols` table.
+    /// Correspondence analysis of a row-major `n_rows` x `n_cols` table, with
+    /// `n_row_sup` supplementary rows (`n_cols` values each) and `n_col_sup`
+    /// supplementary columns (row-major, `n_rows` x `n_col_sup`); 0 for none.
     #[wasm_bindgen]
-    pub fn ca(table: &[f64], n_rows: usize, n_cols: usize, ncp: usize) -> Result<CaResult, String> {
-        crate::ca(&from_rows(table, n_rows, n_cols)?, ncp).map(CaResult)
+    #[allow(clippy::too_many_arguments)]
+    pub fn ca(
+        table: &[f64], n_rows: usize, n_cols: usize, ncp: usize,
+        row_sup: &[f64], n_row_sup: usize, col_sup: &[f64], n_col_sup: usize,
+    ) -> Result<CaResult, String> {
+        let rows = if n_row_sup == 0 { None } else { Some(from_rows(row_sup, n_row_sup, n_cols)?) };
+        let cols = optional(col_sup, n_rows, n_col_sup)?;
+        crate::ca_with(&from_rows(table, n_rows, n_cols)?, ncp, rows.as_ref(), cols.as_ref()).map(CaResult)
     }
 
     /// Result of [`pca`]; matrices come back row-major, `ncp` values per row.
@@ -452,6 +787,22 @@ mod wasm {
         pub fn var_contrib(&self) -> Vec<f64> { flat(&self.0.var_contrib) }
         #[wasm_bindgen(getter, js_name = varCos2)]
         pub fn var_cos2(&self) -> Vec<f64> { flat(&self.0.var_cos2) }
+    }
+    sup_getters!(PcaResult);
+
+    /// Principal component analysis of a row-major `n_rows` x `n_cols` table, with
+    /// `n_quanti` supplementary numeric variables and `n_quali` supplementary
+    /// qualitative ones (category codes), both row-major with `n_rows` rows; 0 for none.
+    #[wasm_bindgen]
+    #[allow(clippy::too_many_arguments)]
+    pub fn pca(
+        data: &[f64], n_rows: usize, n_cols: usize, scale: bool, ncp: usize,
+        quanti: &[f64], n_quanti: usize, quali: &[u32], n_quali: usize,
+    ) -> Result<PcaResult, String> {
+        let quanti = optional(quanti, n_rows, n_quanti)?;
+        let quali = optional(quali, n_rows, n_quali)?.map(|m| m.map(|c| c as usize));
+        let sup = Supplementary { quanti: quanti.as_ref(), quali: quali.as_ref() };
+        crate::pca_with(&from_rows(data, n_rows, n_cols)?, scale, ncp, sup).map(PcaResult)
     }
 
     /// Result of [`mca`]; matrices come back row-major, `ncp` values per row.
@@ -486,20 +837,20 @@ mod wasm {
         #[wasm_bindgen(getter)]
         pub fn eta2(&self) -> Vec<f64> { flat(&self.0.eta2) }
     }
+    sup_getters!(McaResult);
 
-    /// Multiple correspondence analysis of a row-major `n_rows` x `n_vars` table of category codes.
+    /// Multiple correspondence analysis of a row-major `n_rows` x `n_vars` table of
+    /// category codes; supplementary variables as in [`pca`].
     #[wasm_bindgen]
-    pub fn mca(codes: &[u32], n_rows: usize, n_vars: usize, ncp: usize) -> Result<McaResult, String> {
-        if codes.len() != n_rows * n_vars {
-            return Err(format!("expected {} values, got {}", n_rows * n_vars, codes.len()));
-        }
-        let m = DMatrix::from_row_slice(n_rows, n_vars, codes).map(|c| c as usize);
-        crate::mca(&m, ncp).map(McaResult)
-    }
-
-    /// Principal component analysis of a row-major `n_rows` x `n_cols` table.
-    #[wasm_bindgen]
-    pub fn pca(data: &[f64], n_rows: usize, n_cols: usize, scale: bool, ncp: usize) -> Result<PcaResult, String> {
-        crate::pca(&from_rows(data, n_rows, n_cols)?, scale, ncp).map(PcaResult)
+    #[allow(clippy::too_many_arguments)]
+    pub fn mca(
+        codes: &[u32], n_rows: usize, n_vars: usize, ncp: usize,
+        quanti: &[f64], n_quanti: usize, quali: &[u32], n_quali: usize,
+    ) -> Result<McaResult, String> {
+        let m = from_rows(codes, n_rows, n_vars)?.map(|c| c as usize);
+        let quanti = optional(quanti, n_rows, n_quanti)?;
+        let quali = optional(quali, n_rows, n_quali)?.map(|m| m.map(|c| c as usize));
+        let sup = Supplementary { quanti: quanti.as_ref(), quali: quali.as_ref() };
+        crate::mca_with(&m, ncp, sup).map(McaResult)
     }
 }

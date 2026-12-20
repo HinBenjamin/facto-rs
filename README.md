@@ -11,7 +11,7 @@ re-implementing the methods.
 
 ## Try it in your browser
 
-**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** is a small statistics studio running facto-rs compiled to WebAssembly (120 KB).
+**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** is a small statistics studio running facto-rs compiled to WebAssembly (150 KB).
 Import a CSV with numeric and qualitative columns, see a summary of every
 variable, then run a PCA (individuals map coloured by a group, correlation
 circle), a correspondence analysis (of a table of counts, or crossing two
@@ -55,7 +55,7 @@ on `fit` + coordinates + cos², so it does less work. FactoMineR is timed with
 |---|---|
 | CA — correspondence analysis | ✅ |
 | PCA — principal component analysis, standardised or not | ✅ |
-| Supplementary rows / columns | planned |
+| Supplementary elements: rows and columns (CA), numeric and qualitative variables (PCA, MCA) | ✅ |
 | MCA — multiple correspondence analysis, with test values and η² | ✅ |
 | MFA — multiple factor analysis | planned |
 
@@ -78,6 +78,11 @@ res["ind_coord"]     # also ind_contrib, ind_cos2, var_coord, var_cor, var_contr
 res = facto_rs.mca(df.values, ncp=5)   # rows of answers; each value is read with str()
 res["categories"]    # (variable index, level) of each row of var_coord, var_contrib, var_cos2, var_v_test
 res["eta2"]          # correlation ratio of each variable with each dimension
+
+# Supplementary elements are placed on the axes without shaping them, as in FactoMineR.
+res = facto_rs.pca(data, quanti_sup=other_numbers, quali_sup=df[["Competition"]].values)
+res["quanti_sup_cor"]   # also quanti_sup_coord, _cos2; quali_sup_categories, _coord, _cos2, _v_test, _eta2
+res = facto_rs.ca(table, row_sup=more_rows, col_sup=more_columns)   # adds row_sup_coord, col_sup_cos2, …
 ```
 
 ## Rust
@@ -96,6 +101,11 @@ println!("{}", res.var_cor);
 let answers = DMatrix::from_row_slice(3, 2, &[0, 1, 1, 1, 0, 0]);   // category codes
 let res = facto_rs::mca(&answers, 5)?;
 println!("{:?} {}", res.categories, res.var_v_test);
+
+// Supplementary elements: facto_rs::ca_with, pca_with and mca_with.
+let sup = facto_rs::Supplementary { quanti: Some(&other_numbers), quali: None };
+let res = facto_rs::pca_with(&table, true, 5, sup)?;
+println!("{}", res.quanti_sup.unwrap().cor);
 ```
 
 ## Same results as FactoMineR

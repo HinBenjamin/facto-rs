@@ -29,6 +29,15 @@ jobs:
         with:
           tool: wasm-bindgen@0.2.130  # must match the wasm-bindgen crate in Cargo.lock
       - run: ./web/build.sh
+      # Pages lets browsers cache files for 10 minutes: tag every script and the wasm with the
+      # commit so a new page never runs with a returning visitor's old, cached scripts.
+      - name: Version file URLs
+        run: |
+          v=${GITHUB_SHA::8}
+          sed -i "s|src=\"app.js\"|src=\"app.js?v=$v\"|" web/index.html
+          sed -i -E "s|from \"(\./[a-z_/]+\.js)\"|from \"\1?v=$v\"|" web/app.js
+          sed -i "s|'facto_rs_bg.wasm'|'facto_rs_bg.wasm?v=$v'|" web/pkg/facto_rs.js
+          grep -c "?v=$v" web/index.html web/app.js web/pkg/facto_rs.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web

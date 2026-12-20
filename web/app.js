@@ -1,4 +1,4 @@
-import init, { ca, pca } from "./pkg/facto_rs.js";
+import init, { ca, mca, pca } from "./pkg/facto_rs.js";
 import { completeRows, crosstab, DataError, parseCsv, summarize, toVariables } from "./data.js";
 import { EXAMPLES } from "./examples.js";
 
@@ -6,14 +6,15 @@ const STRINGS = {
   en: {
     title: "facto-rs · studio",
     subtitle: "· studio",
-    lede: "Import a table and explore it with a principal component analysis or a correspondence analysis. Everything runs in your browser, in Rust compiled to WebAssembly: your data never leaves this page.",
+    lede: "Import a table and explore it with a principal component analysis, a correspondence analysis or a multiple correspondence analysis. Everything runs in your browser, in Rust compiled to WebAssembly: your data never leaves this page.",
     computedIn: "Computed in",
     matches: "Matches <b>FactoMineR</b> to 1e-8",
     yourData: "Your data", csvLabel: "Data as CSV",
     hint: "First row: variable names. A first column of unique labels names the rows. Comma, semicolon or tab separated; empty cells and NA are missing values.",
     analyse: "Analyse", upload: "Upload CSV",
-    examples: "Examples…", exDecathlon: "Decathlon (PCA)", exChildren: "Children's answers (CA)",
-    analysis: "Analysis", pca: "PCA", ca: "CA",
+    examples: "Examples…", exDecathlon: "Decathlon (PCA)", exPoison: "Food poisoning (MCA)", exChildren: "Children's answers (CA)",
+    analysis: "Analysis", pca: "PCA", ca: "CA", mca: "MCA",
+    hintMca: "Multiple correspondence analysis of the qualitative variables ticked in Variables.",
     hintPca: "Principal component analysis of the numeric variables ticked in Variables.",
     hintCaTable: "Correspondence analysis of the numeric columns ticked in Variables, read as a table of counts.",
     hintCaCross: "Correspondence analysis of the table that crosses two qualitative variables.",
@@ -37,8 +38,8 @@ const STRINGS = {
     circle: "Correlation circle",
     circleHint: "One arrow per variable: the closer to the circle, the better this plane shows it.",
     details: "Details", github: "facto-rs on GitHub",
-    footerNote: "Same results as FactoMineR's <code>PCA()</code> and <code>CA()</code>. The sign of an axis is arbitrary.",
-    one_row: "Row", one_col: "Column", one_ind: "Individual", one_var: "Variable",
+    footerNote: "Same results as FactoMineR's <code>PCA()</code>, <code>CA()</code> and <code>MCA()</code>. The sign of an axis is arbitrary.",
+    one_row: "Row", one_col: "Column", one_ind: "Individual", one_var: "Variable", one_cat: "Category", categories: "Categories",
     cos2Plane: "cos² (plane)", cos2OnPlane: "cos² on this plane",
     errShort: "Paste a header line and at least two rows.",
     errDelim: "Separate the values with commas, semicolons or tabs.",
@@ -49,6 +50,8 @@ const STRINGS = {
     errEmptyCol: (name) => `Column “${name}” is empty: untick it.`,
     errConstant: (name) => `Variable “${name}” is constant: untick it.`,
     errPcaVars: "Tick at least two numeric variables.",
+    errMcaVars: "Tick at least two qualitative variables.",
+    errSingle: (name) => `Variable “${name}” has a single category here: untick it.`,
     errCaVars: "Tick at least two numeric columns.",
     errRows: "At least two rows without missing values are needed.",
     errMissingCount: (row, col) => `Row “${row}” has no value for “${col}”: a table of counts cannot have gaps.`,
@@ -59,14 +62,15 @@ const STRINGS = {
   fr: {
     title: "facto-rs · studio",
     subtitle: "· studio",
-    lede: "Importez un tableau et explorez-le avec une analyse en composantes principales ou une analyse des correspondances. Tout tourne dans votre navigateur, en Rust compilé en WebAssembly : vos données ne quittent jamais cette page.",
+    lede: "Importez un tableau et explorez-le avec une analyse en composantes principales, une analyse des correspondances ou une analyse des correspondances multiples. Tout tourne dans votre navigateur, en Rust compilé en WebAssembly : vos données ne quittent jamais cette page.",
     computedIn: "Calculé en",
     matches: "Identique à <b>FactoMineR</b> à 1e-8 près",
     yourData: "Vos données", csvLabel: "Données au format CSV",
     hint: "Première ligne : noms des variables. Une première colonne d'étiquettes uniques nomme les lignes. Séparateur : virgule, point-virgule ou tabulation ; cases vides et NA = valeurs manquantes.",
     analyse: "Analyser", upload: "Importer CSV",
-    examples: "Exemples…", exDecathlon: "Décathlon (ACP)", exChildren: "Réponses d'enfants (AFC)",
-    analysis: "Analyse", pca: "ACP", ca: "AFC",
+    examples: "Exemples…", exDecathlon: "Décathlon (ACP)", exPoison: "Intoxication alimentaire (ACM)", exChildren: "Réponses d'enfants (AFC)",
+    analysis: "Analyse", pca: "ACP", ca: "AFC", mca: "ACM",
+    hintMca: "Analyse des correspondances multiples des variables qualitatives cochées dans Variables.",
     hintPca: "Analyse en composantes principales des variables numériques cochées dans Variables.",
     hintCaTable: "Analyse des correspondances des colonnes numériques cochées dans Variables, lues comme un tableau d'effectifs.",
     hintCaCross: "Analyse des correspondances du tableau qui croise deux variables qualitatives.",
@@ -90,8 +94,8 @@ const STRINGS = {
     circle: "Cercle des corrélations",
     circleHint: "Une flèche par variable : plus elle approche du cercle, mieux ce plan la représente.",
     details: "Détails", github: "facto-rs sur GitHub",
-    footerNote: "Mêmes résultats que <code>PCA()</code> et <code>CA()</code> de FactoMineR. Le signe d'un axe est arbitraire.",
-    one_row: "Ligne", one_col: "Colonne", one_ind: "Individu", one_var: "Variable",
+    footerNote: "Mêmes résultats que <code>PCA()</code>, <code>CA()</code> et <code>MCA()</code> de FactoMineR. Le signe d'un axe est arbitraire.",
+    one_row: "Ligne", one_col: "Colonne", one_ind: "Individu", one_var: "Variable", one_cat: "Modalité", categories: "Modalités",
     cos2Plane: "cos² (plan)", cos2OnPlane: "cos² sur ce plan",
     errShort: "Collez une ligne d'en-tête et au moins deux lignes de données.",
     errDelim: "Séparez les valeurs par des virgules, des points-virgules ou des tabulations.",
@@ -102,6 +106,8 @@ const STRINGS = {
     errEmptyCol: (name) => `La colonne « ${name} » est vide : décochez-la.`,
     errConstant: (name) => `La variable « ${name} » est constante : décochez-la.`,
     errPcaVars: "Cochez au moins deux variables numériques.",
+    errMcaVars: "Cochez au moins deux variables qualitatives.",
+    errSingle: (name) => `La variable « ${name} » n'a ici qu'une modalité : décochez-la.`,
     errCaVars: "Cochez au moins deux colonnes numériques.",
     errRows: "Il faut au moins deux lignes sans valeur manquante.",
     errMissingCount: (row, col) => `La ligne « ${row} » n'a pas de valeur pour « ${col} » : un tableau d'effectifs ne peut pas avoir de trou.`,
@@ -121,7 +127,8 @@ const MAX_COLOUR_LEVELS = 12;
 
 let lang = localStorage.getItem("facto-rs-lang") || (navigator.language.startsWith("fr") ? "fr" : "en");
 let data = null; // { names, vars, summaries }
-const settings = { method: "pca", active: new Set(), scale: true, colour: -1, caSource: "table", caRow: -1, caCol: -1 };
+const MAX_MCA_LEVELS = 30; // more levels than this is rarely a questionnaire answer: not ticked by default
+const settings = { method: "pca", active: new Set(), activeQual: new Set(), scale: true, colour: -1, caSource: "table", caRow: -1, caCol: -1 };
 let view = null; // { res, x, y, tab }: the last successful analysis
 let error = null; // [key, ...args] (or [null, message]) so a language switch re-translates it
 
@@ -197,6 +204,8 @@ function resetSettings(preset) {
   const of = (type) => data.vars.flatMap((v, j) => (v.type === type ? [j] : []));
   const nums = of("num"), quals = of("qual");
   settings.active = new Set(preset?.active ? preset.active.map(index).filter((j) => j >= 0) : nums);
+  settings.activeQual = new Set(preset?.activeQual ? preset.activeQual.map(index).filter((j) => j >= 0)
+    : quals.filter((j) => data.summaries[j].levels.length >= 2 && data.summaries[j].levels.length <= MAX_MCA_LEVELS));
   settings.colour = preset?.colour ? index(preset.colour) : -1;
   if (preset?.method) settings.method = preset.method;
   settings.caRow = quals[0] ?? -1;
@@ -216,7 +225,7 @@ function analyse() {
   if (!data) return;
   try {
     const start = performance.now();
-    const res = settings.method === "pca" ? runPca() : runCa();
+    const res = { pca: runPca, ca: runCa, mca: runMca }[settings.method]();
     const ms = performance.now() - start;
     // Keep the chosen axes when they still exist.
     const x = view && view.x < res.ncp ? view.x : 0;
@@ -258,6 +267,38 @@ function runPca() {
   r.free();
   return res;
 }
+
+function runMca() {
+  const vars = [...settings.activeQual].sort((a, b) => a - b).map((j) => data.vars[j]);
+  if (vars.length < 2) throw new DataError("errMcaVars");
+  const rows = completeRows(vars);
+  if (rows.length < 2) throw new DataError("errRows");
+  const levels = vars.map((v) => [...new Set(rows.map((i) => v.values[i]))].sort(byLabel));
+  const codes = new Uint32Array(rows.length * vars.length);
+  rows.forEach((i, r) => vars.forEach((v, c) => { codes[r * vars.length + c] = levels[c].indexOf(v.values[i]); }));
+  const names = rows.map((i) => data.names[i]), varNames = vars.map((v) => v.name);
+  const r = core(() => mca(codes, rows.length, vars.length, 1000), names, varNames);
+  const cats = r.categories;
+  const pairs = Array.from({ length: cats.length / 2 }, (_, k) => [cats[2 * k], cats[2 * k + 1]]);
+  // A level such as "yes" that several variables share is named "variable: level", as FactoMineR does.
+  const seen = new Map();
+  for (const [v, c] of pairs) seen.set(levels[v][c], (seen.get(levels[v][c]) ?? 0) + 1);
+  const catNames = pairs.map(([v, c]) => (seen.get(levels[v][c]) > 1 ? `${varNames[v]}: ${levels[v][c]}` : levels[v][c]));
+  const ignored = data.names.length - rows.length;
+  const res = {
+    method: "mca", ncp: r.ncp, eig: r.eig,
+    a: { kind: "ind", names, rows, coord: r.indCoord, contrib: r.indContrib, cos2: r.indCos2 },
+    b: { kind: "cat", names: catNames, coord: r.varCoord, contrib: r.varContrib, cos2: r.varCos2, v_test: r.varVTest },
+    stats: [
+      [t("individuals") + (ignored ? ` · ${t("ignored", ignored)}` : ""), String(rows.length)],
+      [t("variablesStat"), String(vars.length)],
+    ],
+  };
+  r.free();
+  return res;
+}
+
+const byLabel = (a, b) => a.localeCompare(b, undefined, { numeric: true });
 
 function runCa() {
   if (settings.caSource === "cross") {
@@ -310,6 +351,7 @@ function core(call, rowNames, colNames) {
     if ((m = msg.match(/^row (\d+) is empty$/))) throw new DataError("errEmptyRow", rowNames[m[1]]);
     if ((m = msg.match(/^column (\d+) is empty$/))) throw new DataError("errEmptyCol", colNames[m[1]]);
     if ((m = msg.match(/^column (\d+) is constant$/))) throw new DataError("errConstant", colNames[m[1]]);
+    if ((m = msg.match(/^variable (\d+) has a single category$/))) throw new DataError("errSingle", colNames[m[1]]);
     throw new Error(msg);
   }
 }
@@ -320,7 +362,7 @@ function renderControls() {
   document.body.className = settings.method;
   document.querySelectorAll("[data-method]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.method === settings.method));
   const cross = settings.caSource === "cross";
-  $("method-hint").textContent = t(settings.method === "pca" ? "hintPca" : cross ? "hintCaCross" : "hintCaTable");
+  $("method-hint").textContent = t({ pca: "hintPca", mca: "hintMca", ca: cross ? "hintCaCross" : "hintCaTable" }[settings.method]);
   $("scale").checked = settings.scale;
   $("ca-source").value = settings.caSource;
   $("ca-cross").hidden = !cross;
@@ -340,19 +382,21 @@ function renderVariables() {
     $("vars-hint").textContent = "";
     return;
   }
-  const tickable = settings.method === "pca" || settings.caSource === "table";
+  const tickable = (v) => (v.type === "qual" ? settings.method === "mca" : settings.method === "pca" || (settings.method === "ca" && settings.caSource === "table"));
+  const chosen = (v, j) => (v.type === "qual" ? settings.activeQual : settings.active).has(j);
   const head = `<tr><th><span class="sr-only">${t("use")}</span></th><th>${t("variable")}</th><th>${t("type")}</th><th>${t("missingCol")}</th>${
     ["mean", "sd", "min", "median", "max"].map((k) => `<th>${t(k)}</th>`).join("")}</tr>`;
   const body = data.vars.map((v, j) => {
     const s = data.summaries[j];
-    const on = settings.active.has(j);
-    const box = v.type === "num"
-      ? `<input type="checkbox" data-var="${j}" ${on ? "checked" : ""} ${tickable ? "" : "disabled"} aria-label="${escapeHtml(v.name)}">`
+    const on = chosen(v, j);
+    // Qualitative variables are only picked for an MCA; numeric ones show greyed out otherwise.
+    const box = v.type === "num" || settings.method === "mca"
+      ? `<input type="checkbox" data-var="${j}" ${on ? "checked" : ""} ${tickable(v) ? "" : "disabled"} aria-label="${escapeHtml(v.name)}">`
       : "";
     const cells = v.type === "num"
       ? [s.mean, s.sd, s.min, s.median, s.max].map((x) => `<td>${fmt(x)}</td>`).join("")
       : `<td colspan="5" class="levels">${escapeHtml(levelsText(s.levels))}</td>`;
-    const off = v.type === "num" && (!on || !tickable);
+    const off = tickable(v) ? !on : v.type === "num";
     return `<tr class="${off ? "off" : ""}"><td>${box}</td><td>${escapeHtml(v.name)}</td><td><span class="type ${v.type}">${t(v.type)}</span></td><td>${s.missing}</td>${cells}</tr>`;
   }).join("");
   $("vars").innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
@@ -374,6 +418,9 @@ const sideName = (side) => t(`one_${view.res[side].kind}`);
 function renderAll() {
   const pcaView = settings.method === "pca";
   $("map-title").textContent = t(pcaView ? "mapPca" : "mapCa");
+  const caView = settings.method === "ca";
+  $("toggle-a").textContent = t(caView ? "rows" : "individuals");
+  $("toggle-b").textContent = t(caView ? "columns" : "categories");
   $("legend").textContent = t(pcaView ? "legendPca" : "legendCa");
   if (!view) {
     for (const id of ["map", "circle", "details", "scree", "dimx", "dimy"]) $(id).replaceChildren();
@@ -391,8 +438,8 @@ function renderAll() {
     $(`stat${n + 1}k`).textContent = k;
     $(`stat${n + 1}`).textContent = v;
   });
-  $("tab-a").textContent = t(res.method === "pca" ? "individuals" : "rows");
-  $("tab-b").textContent = t(res.method === "pca" ? "variablesStat" : "columns");
+  $("tab-a").textContent = t(res.method === "ca" ? "rows" : "individuals");
+  $("tab-b").textContent = t({ pca: "variablesStat", mca: "categories", ca: "columns" }[res.method]);
   renderPlots();
 }
 
@@ -416,11 +463,13 @@ function renderScree() {
 
 /** Colour of each individual by the chosen qualitative variable, or null. */
 function colourGroups() {
-  if (view.res.method !== "pca" || settings.colour < 0) return null;
+  if (view.res.method === "ca" || settings.colour < 0) return null;
   const v = data.vars[settings.colour];
   const levels = data.summaries[settings.colour].levels.map(([level]) => level)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  const fill = new Map(levels.map((level, k) => [level, PALETTE[k % PALETTE.length]]));
+  // In an MCA the categories are drawn in the column red: keep that colour for them.
+  const palette = view.res.method === "mca" ? PALETTE.filter((c) => c !== "#e2553b") : PALETTE;
+  const fill = new Map(levels.map((level, k) => [level, palette[k % palette.length]]));
   const entries = levels.map((level) => [level, fill.get(level)]);
   if (v.values.includes(null)) entries.push([t("missing"), "#9b978e"]);
   return {
@@ -449,7 +498,7 @@ function drawMap() {
     q: get(side, "cos2", i, view.x) + get(side, "cos2", i, view.y),
   }));
   if (res.method === "pca" || $("show-a").checked) add("a", "circle");
-  if (res.method === "ca" && $("show-b").checked) add("b", "square");
+  if (res.method !== "pca" && $("show-b").checked) add("b", "square");
   const groups = colourGroups();
 
   const xs = [0, ...pts.map((p) => p.x)], ys = [0, ...pts.map((p) => p.y)];
@@ -477,7 +526,7 @@ function drawMap() {
     const cx = X(p.x), cy = Y(p.y);
     const group = groups?.of(p.i);
     if (p.shape === "circle") {
-      const c = el("circle", { cx, cy, r: 5, class: "pt row-pt" }, g);
+      const c = el("circle", { cx, cy, r: res.method === "mca" ? 3.5 : 5, class: "pt row-pt" }, g);
       if (group) c.setAttribute("style", `fill:${group[1]}`);
     } else el("rect", { x: cx - 5, y: cy - 5, width: 10, height: 10, rx: 2, class: "pt col-pt" }, g);
     Object.assign(p, { g, cx, cy });
@@ -491,8 +540,9 @@ function drawMap() {
     hover(g, MAP, lines.join("<br>"), cx, cy);
   }
   // Best-represented points get the first pick of label positions; past 100 points, only the top 30 get one.
-  const byQuality = [...pts].sort((a, b) => b.q - a.q);
-  for (const p of pts.length <= 100 ? byQuality : byQuality.slice(0, 30)) placeLabel(p, placed);
+  // In an MCA the categories carry the meaning: individuals stay unlabelled.
+  const byQuality = pts.filter((p) => res.method !== "mca" || p.side === "b").sort((a, b) => b.q - a.q);
+  for (const p of byQuality.length <= 100 ? byQuality : byQuality.slice(0, 30)) placeLabel(p, placed);
 }
 
 function drawCircle() {
@@ -551,10 +601,9 @@ function placeLabel(p, placed) {
       return;
     }
   }
-  text.setAttribute("x", spots[0][0]); // nowhere free: keep it to the right of the point
-  text.setAttribute("y", spots[0][1]);
-  text.setAttribute("text-anchor", "start");
-  placed.push(text.getBBox());
+  // Nowhere free: an overlapping label is unreadable, so leave this point (one of the less well
+  // represented, as they are placed last) to its tooltip.
+  text.remove();
 }
 
 function hover(g, plot, html, cx, cy) {
@@ -633,7 +682,7 @@ function svgString({ id, w, h }) {
   return new XMLSerializer().serializeToString(svg);
 }
 
-const fileName = (plot) => (plot === CIRCLE ? "facto-rs-variables" : view.res.method === "pca" ? "facto-rs-individuals" : "facto-rs-map");
+const fileName = (plot) => (plot === CIRCLE ? "facto-rs-variables" : { pca: "facto-rs-individuals", mca: "facto-rs-mca-map", ca: "facto-rs-map" }[view.res.method]);
 const exportSvg = (plot) => download(new Blob([svgString(plot)], { type: "image/svg+xml" }), `${fileName(plot)}.svg`);
 
 async function exportPng(plot) {
@@ -653,13 +702,14 @@ async function exportPng(plot) {
 // Plain CSV (comma, dot decimals, full precision) so R, Python and spreadsheets all read it.
 const csvCell = (s) => (/[",\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
 const csvBlob = (lines) => new Blob([`${lines.join("\n")}\n`], { type: "text/csv" });
-const TYPE = { row: "row", col: "column", ind: "individual", var: "variable" };
+const TYPE = { row: "row", col: "column", ind: "individual", var: "variable", cat: "category" };
 
 function exportResults() {
   const { res } = view;
   const dims = Array.from({ length: res.ncp }, (_, d) => d);
   // PCA variables also get their correlations, which differ from coordinates when not standardised.
-  const fields = res.method === "pca" ? ["coord", "contrib", "cos2", "cor"] : ["coord", "contrib", "cos2"];
+  // MCA categories get their test values.
+  const fields = ["coord", "contrib", "cos2", ...({ pca: ["cor"], mca: ["v_test"] }[res.method] ?? [])];
   const lines = [["type", "name", ...fields.flatMap((f) => dims.map((d) => `${f}_${d + 1}`))].join(",")];
   for (const side of ["a", "b"]) {
     res[side].names.forEach((name, i) => lines.push([TYPE[res[side].kind], csvCell(name),
@@ -703,7 +753,8 @@ $("ca-row").addEventListener("change", changeSettings(() => { settings.caRow = N
 $("ca-col").addEventListener("change", changeSettings(() => { settings.caCol = Number($("ca-col").value); }));
 $("vars").addEventListener("change", (e) => {
   const j = Number(e.target.dataset.var);
-  if (e.target.checked) settings.active.add(j); else settings.active.delete(j);
+  const set = data.vars[j].type === "qual" ? settings.activeQual : settings.active;
+  if (e.target.checked) set.add(j); else set.delete(j);
   changeSettings(() => {})();
 });
 $("colour").addEventListener("change", () => { settings.colour = Number($("colour").value); if (view) drawMap(); });

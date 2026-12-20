@@ -11,11 +11,11 @@ re-implementing the methods.
 
 ## Try it in your browser
 
-**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** is a small statistics studio running facto-rs compiled to WebAssembly (100 KB).
+**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** is a small statistics studio running facto-rs compiled to WebAssembly (120 KB).
 Import a CSV with numeric and qualitative columns, see a summary of every
 variable, then run a PCA (individuals map coloured by a group, correlation
-circle) or a correspondence analysis (of a table of counts, or crossing two
-qualitative variables). Export the plots (SVG, PNG) and the results (CSV). In
+circle), a correspondence analysis (of a table of counts, or crossing two
+qualitative variables) or an MCA of questionnaire answers. Export the plots (SVG, PNG) and the results (CSV). In
 English or French. Your data never leaves the page.
 
 ![facto-rs studio](https://raw.githubusercontent.com/HinBenjamin/facto-rs/main/web/screenshot.jpg)
@@ -56,7 +56,7 @@ on `fit` + coordinates + cos², so it does less work. FactoMineR is timed with
 | CA — correspondence analysis | ✅ |
 | PCA — principal component analysis, standardised or not | ✅ |
 | Supplementary rows / columns | planned |
-| MCA — multiple correspondence analysis | planned |
+| MCA — multiple correspondence analysis, with test values and η² | ✅ |
 | MFA — multiple factor analysis | planned |
 
 ## Python
@@ -74,6 +74,10 @@ res["row_coord"]     # also row_contrib (%), row_cos2, col_coord, col_contrib, c
 
 res = facto_rs.pca(data, scale=True, ncp=5)   # individuals in rows, variables in columns
 res["ind_coord"]     # also ind_contrib, ind_cos2, var_coord, var_cor, var_contrib, var_cos2
+
+res = facto_rs.mca(df.values, ncp=5)   # rows of answers; each value is read with str()
+res["categories"]    # (variable index, level) of each row of var_coord, var_contrib, var_cos2, var_v_test
+res["eta2"]          # correlation ratio of each variable with each dimension
 ```
 
 ## Rust
@@ -88,6 +92,10 @@ println!("{}", res.row_coord);
 
 let res = facto_rs::pca(&table, true, 5)?;   // true: standardise the variables
 println!("{}", res.var_cor);
+
+let answers = DMatrix::from_row_slice(3, 2, &[0, 1, 1, 1, 0, 0]);   // category codes
+let res = facto_rs::mca(&answers, 5)?;
+println!("{:?} {}", res.categories, res.var_v_test);
 ```
 
 ## Same results as FactoMineR
@@ -95,7 +103,8 @@ println!("{}", res.var_cor);
 The tests compare every output of `CA()` (eigenvalues, coordinates,
 contributions, cos²) on FactoMineR's `children` data, and every output of
 `PCA()` on its `decathlon` data (standardised, unstandardised, and with fewer
-rows than columns), to 1e-8. As with any
+rows than columns), and every output of `MCA()` (with test values and η²) on
+its `poison` data, to 1e-8. As with any
 SVD-based method, the sign of a dimension is arbitrary and may be flipped
 compared to FactoMineR.
 

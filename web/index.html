@@ -142,7 +142,7 @@
   svg .arrow { stroke: var(--col); stroke-width: 1.6; }
   svg .arrow-head { fill: var(--col); }
   svg .key { fill: var(--muted); font-size: 12px; }
-  body.pca .ca-only, body.ca .pca-only, [hidden] { display: none !important; }
+  body:not(.pca) .only-pca, body:not(.ca) .only-ca, body.pca .no-pca, body.ca .no-ca, [hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -174,6 +174,7 @@
           <select id="example" aria-label="Examples">
             <option value="" data-i18n="examples"></option>
             <option value="decathlon" data-i18n="exDecathlon"></option>
+            <option value="poison" data-i18n="exPoison"></option>
             <option value="children" data-i18n="exChildren"></option>
           </select>
         </div>
@@ -183,13 +184,13 @@
       <section class="card" aria-labelledby="method-title">
         <h2 id="method-title" data-i18n="analysis"></h2>
         <div class="seg" role="group" aria-labelledby="method-title">
-          <button type="button" data-method="pca" data-i18n="pca"></button><button type="button" data-method="ca" data-i18n="ca"></button>
+          <button type="button" data-method="pca" data-i18n="pca"></button><button type="button" data-method="ca" data-i18n="ca"></button><button type="button" data-method="mca" data-i18n="mca"></button>
         </div>
         <p class="hint" id="method-hint"></p>
-        <div id="pca-opts" class="opts pca-only">
+        <div id="pca-opts" class="opts only-pca">
           <label class="check"><input type="checkbox" id="scale" checked> <span data-i18n="scale"></span></label>
         </div>
-        <div id="ca-opts" class="opts ca-only">
+        <div id="ca-opts" class="opts only-ca">
           <label><span data-i18n="caSource"></span>
             <select id="ca-source">
               <option value="table" data-i18n="caTable"></option>
@@ -227,9 +228,9 @@
         <div class="toolbar">
           <label><span data-i18n="horizontal"></span> <select id="dimx"></select></label>
           <label><span data-i18n="vertical"></span> <select id="dimy"></select></label>
-          <label class="toggle rows ca-only"><input type="checkbox" id="show-a" checked><span class="dot"></span><span data-i18n="rows"></span></label>
-          <label class="toggle cols ca-only"><input type="checkbox" id="show-b" checked><span class="dot"></span><span data-i18n="columns"></span></label>
-          <label class="pca-only"><span data-i18n="colourBy"></span> <select id="colour"></select></label>
+          <label class="toggle rows no-pca"><input type="checkbox" id="show-a" checked><span class="dot"></span><span id="toggle-a"></span></label>
+          <label class="toggle cols no-pca"><input type="checkbox" id="show-b" checked><span class="dot"></span><span id="toggle-b"></span></label>
+          <label class="no-ca"><span data-i18n="colourBy"></span> <select id="colour"></select></label>
           <span class="exports push"><button id="export-svg">SVG</button><button id="export-png">PNG</button></span>
         </div>
         <div class="plot">
@@ -239,7 +240,7 @@
         <div class="legend" id="legend"></div>
       </section>
 
-      <section class="card pca-only" aria-labelledby="circle-title">
+      <section class="card only-pca" aria-labelledby="circle-title">
         <h2 id="circle-title" data-i18n="circle"></h2>
         <div class="toolbar">
           <span class="hint" data-i18n="circleHint" style="margin:0"></span>

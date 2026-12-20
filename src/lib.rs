@@ -1,6 +1,7 @@
 //! Factor analysis in Rust, validated against R's FactoMineR.
 //!
-//! Correspondence analysis ([`ca`]) and principal component analysis ([`pca`]).
+//! Correspondence analysis ([`ca`]), principal component analysis ([`pca`]) and
+//! multiple correspondence analysis ([`mca`]).
 
 use nalgebra::{DMatrix, DVector, SymmetricEigen};
 
@@ -153,6 +154,87 @@ pub fn pca(data: &DMatrix<f64>, scale: bool, ncp: usize) -> Result<Pca, String> 
     Ok(Pca { eig, ind_coord, ind_contrib, ind_cos2, var_coord, var_cor, var_contrib, var_cos2 })
 }
 
+/// Result of a multiple correspondence analysis, laid out like FactoMineR's `MCA()`.
+///
+/// Category rows follow [`Mca::categories`]. As for [`Ca`], the sign of each
+/// dimension is arbitrary.
+#[derive(Debug, Clone)]
+pub struct Mca {
+    /// Eigenvalues of every non-trivial dimension, largest first.
+    pub eig: DVector<f64>,
+    pub ind_coord: DMatrix<f64>,
+    pub ind_contrib: DMatrix<f64>,
+    pub ind_cos2: DMatrix<f64>,
+    /// `(variable, code)` of each category, variable by variable, codes ascending.
+    pub categories: Vec<(usize, usize)>,
+    pub var_coord: DMatrix<f64>,
+    pub var_contrib: DMatrix<f64>,
+    pub var_cos2: DMatrix<f64>,
+    /// Test values: a category is significantly placed on a dimension beyond ±2.
+    pub var_v_test: DMatrix<f64>,
+    /// Correlation ratio of each variable with each dimension.
+    pub eta2: DMatrix<f64>,
+}
+
+/// Multiple correspondence analysis of qualitative data, keeping `ncp` dimensions.
+///
+/// `codes` has one row per individual and one column per variable, each cell
+/// holding the category's number; the numbers need not be contiguous. There must
+/// be at least 2 individuals and 2 variables, each variable with 2 categories or
+/// more. This is the correspondence analysis of the complete disjunctive table.
+pub fn mca(codes: &DMatrix<usize>, ncp: usize) -> Result<Mca, String> {
+    let (n, q) = codes.shape();
+    if n < 2 || q < 2 {
+        return Err(format!("table must be at least 2x2, got {n}x{q}"));
+    }
+    let mut categories = Vec::new();
+    for v in 0..q {
+        let mut levels: Vec<usize> = codes.column(v).iter().copied().collect();
+        levels.sort_unstable();
+        levels.dedup();
+        if levels.len() < 2 {
+            return Err(format!("variable {v} has a single category"));
+        }
+        categories.extend(levels.into_iter().map(|c| (v, c)));
+    }
+    let k = categories.len();
+    let mut z = DMatrix::zeros(n, k);
+    for i in 0..n {
+        for v in 0..q {
+            let col = categories.binary_search(&(v, codes[(i, v)])).expect("category listed above");
+            z[(i, col)] = 1.0;
+        }
+    }
+    let dims = (n - 1).min(k - q);
+    let res = ca(&z, ncp.min(dims))?;
+    let ncp = res.row_coord.ncols();
+
+    let nf = n as f64;
+    let counts: Vec<f64> = (0..k).map(|c| z.column(c).sum()).collect();
+    let var_v_test = DMatrix::from_fn(k, ncp, |c, d| {
+        res.col_coord[(c, d)] * ((nf - 1.0) * counts[c] / (nf - counts[c])).sqrt()
+    });
+    let mut eta2 = DMatrix::zeros(q, ncp);
+    for (c, &(v, _)) in categories.iter().enumerate() {
+        for d in 0..ncp {
+            eta2[(v, d)] += counts[c] / nf * res.col_coord[(c, d)].powi(2);
+        }
+    }
+
+    Ok(Mca {
+        eig: res.eig.rows(0, dims).into_owned(),
+        ind_coord: res.row_coord,
+        ind_contrib: res.row_contrib,
+        ind_cos2: res.row_cos2,
+        categories,
+        var_coord: res.col_coord,
+        var_contrib: res.col_contrib,
+        var_cos2: res.col_cos2,
+        var_v_test,
+        eta2,
+    })
+}
+
 /// Eigenvalues of `sᵀs` (largest first, all of them) and its first `ncp` eigenvectors.
 fn gram_axes(s: &DMatrix<f64>, ncp: usize) -> (DVector<f64>, DMatrix<f64>) {
     let e = SymmetricEigen::new(s.transpose() * s);
@@ -223,6 +305,54 @@ mod python {
         ])
     }
 
+    /// Multiple correspondence analysis of qualitative data.
+    ///
+    /// `data` is a sequence of rows (a list of lists, a numpy array, a
+    /// DataFrame's `.values`); each value is read with `str()`, so missing
+    /// values form their own category. Returns a dict: eig, ind_coord,
+    /// ind_contrib, ind_cos2, categories (a list of `(variable index, level)`),
+    /// var_coord, var_contrib, var_cos2, var_v_test (one row per category) and
+    /// eta2 (one row per variable).
+    #[pyfunction]
+    #[pyo3(signature = (data, ncp = 5))]
+    fn mca<'py>(py: Python<'py>, data: Vec<Vec<Bound<'py, PyAny>>>, ncp: usize) -> PyResult<Bound<'py, PyDict>> {
+        let n = data.len();
+        let q = data.first().map_or(0, Vec::len);
+        let mut cells = Vec::with_capacity(n * q);
+        for (i, row) in data.iter().enumerate() {
+            if row.len() != q {
+                return Err(PyValueError::new_err(format!("row {i} has {} values, row 0 has {q}", row.len())));
+            }
+            for x in row {
+                cells.push(x.str()?.to_string());
+            }
+        }
+        // Each variable's levels, sorted; a cell's code is its level's position.
+        let levels: Vec<Vec<String>> = (0..q)
+            .map(|v| {
+                let mut l: Vec<String> = (0..n).map(|i| cells[i * q + v].clone()).collect();
+                l.sort();
+                l.dedup();
+                l
+            })
+            .collect();
+        let codes = DMatrix::from_fn(n, q, |i, v| levels[v].binary_search(&cells[i * q + v]).expect("level listed above"));
+        let res = crate::mca(&codes, ncp).map_err(PyValueError::new_err)?;
+        let out = to_dict(py, &res.eig, &[
+            ("ind_coord", &res.ind_coord),
+            ("ind_contrib", &res.ind_contrib),
+            ("ind_cos2", &res.ind_cos2),
+            ("var_coord", &res.var_coord),
+            ("var_contrib", &res.var_contrib),
+            ("var_cos2", &res.var_cos2),
+            ("var_v_test", &res.var_v_test),
+            ("eta2", &res.eta2),
+        ])?;
+        let categories: Vec<(usize, &str)> = res.categories.iter().map(|&(v, c)| (v, levels[v][c].as_str())).collect();
+        out.set_item("categories", categories)?;
+        Ok(out)
+    }
+
     fn to_matrix(a: &PyArrayLike2<'_, f64, AllowTypeChange>) -> DMatrix<f64> {
         let a = a.as_array();
         DMatrix::from_fn(a.nrows(), a.ncols(), |i, j| a[[i, j]])
@@ -245,6 +375,7 @@ mod python {
     fn facto_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
         m.add_function(wrap_pyfunction!(ca, m)?)?;
         m.add_function(wrap_pyfunction!(pca, m)?)?;
+        m.add_function(wrap_pyfunction!(mca, m)?)?;
         m.add("__version__", env!("CARGO_PKG_VERSION"))?;
         Ok(())
     }
@@ -321,6 +452,49 @@ mod wasm {
         pub fn var_contrib(&self) -> Vec<f64> { flat(&self.0.var_contrib) }
         #[wasm_bindgen(getter, js_name = varCos2)]
         pub fn var_cos2(&self) -> Vec<f64> { flat(&self.0.var_cos2) }
+    }
+
+    /// Result of [`mca`]; matrices come back row-major, `ncp` values per row.
+    #[wasm_bindgen]
+    pub struct McaResult(crate::Mca);
+
+    #[wasm_bindgen]
+    impl McaResult {
+        #[wasm_bindgen(getter)]
+        pub fn ncp(&self) -> usize { self.0.ind_coord.ncols() }
+        #[wasm_bindgen(getter)]
+        pub fn eig(&self) -> Vec<f64> { self.0.eig.as_slice().to_vec() }
+        #[wasm_bindgen(getter, js_name = indCoord)]
+        pub fn ind_coord(&self) -> Vec<f64> { flat(&self.0.ind_coord) }
+        #[wasm_bindgen(getter, js_name = indContrib)]
+        pub fn ind_contrib(&self) -> Vec<f64> { flat(&self.0.ind_contrib) }
+        #[wasm_bindgen(getter, js_name = indCos2)]
+        pub fn ind_cos2(&self) -> Vec<f64> { flat(&self.0.ind_cos2) }
+        /// `[variable, code, variable, code, …]`, one pair per category row.
+        #[wasm_bindgen(getter)]
+        pub fn categories(&self) -> Vec<u32> {
+            self.0.categories.iter().flat_map(|&(v, c)| [v as u32, c as u32]).collect()
+        }
+        #[wasm_bindgen(getter, js_name = varCoord)]
+        pub fn var_coord(&self) -> Vec<f64> { flat(&self.0.var_coord) }
+        #[wasm_bindgen(getter, js_name = varContrib)]
+        pub fn var_contrib(&self) -> Vec<f64> { flat(&self.0.var_contrib) }
+        #[wasm_bindgen(getter, js_name = varCos2)]
+        pub fn var_cos2(&self) -> Vec<f64> { flat(&self.0.var_cos2) }
+        #[wasm_bindgen(getter, js_name = varVTest)]
+        pub fn var_v_test(&self) -> Vec<f64> { flat(&self.0.var_v_test) }
+        #[wasm_bindgen(getter)]
+        pub fn eta2(&self) -> Vec<f64> { flat(&self.0.eta2) }
+    }
+
+    /// Multiple correspondence analysis of a row-major `n_rows` x `n_vars` table of category codes.
+    #[wasm_bindgen]
+    pub fn mca(codes: &[u32], n_rows: usize, n_vars: usize, ncp: usize) -> Result<McaResult, String> {
+        if codes.len() != n_rows * n_vars {
+            return Err(format!("expected {} values, got {}", n_rows * n_vars, codes.len()));
+        }
+        let m = DMatrix::from_row_slice(n_rows, n_vars, codes).map(|c| c as usize);
+        crate::mca(&m, ncp).map(McaResult)
     }
 
     /// Principal component analysis of a row-major `n_rows` x `n_cols` table.

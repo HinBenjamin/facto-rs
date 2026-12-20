@@ -45,3 +45,32 @@ pca <- list(
   wide = pca_case(decathlon[1:6, 1:10], TRUE)
 )
 write_json(pca, "tests/data/decathlon_pca.json", digits = NA, auto_unbox = TRUE, pretty = TRUE)
+
+# MCA on the `poison` data: the 11 symptom and food questions of 55 children,
+# as in ?MCA, plus a wide case (fewer individuals than categories; rows chosen
+# so that no two eigenvalues tie, which would make the axes arbitrary).
+data(poison)
+mca_case <- function(x) {
+  x <- droplevels(x)
+  x <- x[, sapply(x, nlevels) > 1, drop = FALSE]
+  res <- MCA(x, ncp = 50, graph = FALSE)
+  list(
+    codes = unname(sapply(x, as.integer) - 1L),
+    levels = unname(lapply(x, levels)),
+    eig = unname(res$eig[, 1]),
+    ind_coord = unname(res$ind$coord),
+    ind_contrib = unname(res$ind$contrib),
+    ind_cos2 = unname(res$ind$cos2),
+    var_coord = unname(res$var$coord),
+    var_contrib = unname(res$var$contrib),
+    var_cos2 = unname(res$var$cos2),
+    var_v_test = unname(res$var$v.test),
+    eta2 = unname(res$var$eta2)
+  )
+}
+mca <- list(
+  factominer = as.character(packageVersion("FactoMineR")),
+  full = mca_case(poison[, 5:15]),
+  wide = mca_case(poison[19:26, 5:15])
+)
+write_json(mca, "tests/data/poison_mca.json", digits = NA, auto_unbox = TRUE, pretty = TRUE)

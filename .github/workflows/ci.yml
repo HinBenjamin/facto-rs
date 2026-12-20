@@ -32,3 +32,4 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - run: cargo build --release --lib --target wasm32-unknown-unknown --features wasm
+      - run: node --test web/   # the studio's CSV reading and statistics

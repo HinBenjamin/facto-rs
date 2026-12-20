@@ -11,12 +11,14 @@ re-implementing the methods.
 
 ## Try it in your browser
 
-**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** runs facto-rs compiled to WebAssembly (100 KB):
-paste a contingency table, get the map, the scree and the contributions, then
-export the map (SVG, PNG) and the results (CSV). In English or French. Your
-data never leaves the page.
+**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** is a small statistics studio running facto-rs compiled to WebAssembly (100 KB).
+Import a CSV with numeric and qualitative columns, see a summary of every
+variable, then run a PCA (individuals map coloured by a group, correlation
+circle) or a correspondence analysis (of a table of counts, or crossing two
+qualitative variables). Export the plots (SVG, PNG) and the results (CSV). In
+English or French. Your data never leaves the page.
 
-![facto-rs web app](https://raw.githubusercontent.com/HinBenjamin/facto-rs/main/web/screenshot.jpg)
+![facto-rs studio](https://raw.githubusercontent.com/HinBenjamin/facto-rs/main/web/screenshot.jpg)
 
 To run it locally (source in `web/`):
 

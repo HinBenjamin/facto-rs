@@ -1,5 +1,5 @@
 // Reading a CSV into typed variables, and the small statistics the studio needs.
-// No DOM here, so it can be tested with `node --test web/`.
+// No DOM here, so it can be tested with `node --test web/data.test.mjs`.
 
 /** An error whose message is a key of the app's translations. */
 export class DataError extends Error {

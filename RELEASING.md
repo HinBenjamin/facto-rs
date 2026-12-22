@@ -25,15 +25,12 @@ n'est stocké dans le dépôt.
 2. Commite, puis pousse le tag :
 
    ```bash
-   git tag v0.1.0
-   git push origin v0.1.0
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
    ```
 
 3. Suis le workflow « release » dans l'onglet Actions. Une version publiée ne
    peut pas être remplacée : en cas d'erreur, publie la version suivante.
-
-Après la première publication, remplace l'installation depuis GitHub par
-`pip install facto-rs` dans le README.
 
 ## Tester sans publier
 

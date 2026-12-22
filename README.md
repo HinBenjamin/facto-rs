@@ -62,7 +62,7 @@ on `fit` + coordinates + cos², so it does less work. FactoMineR is timed with
 ## Python
 
 ```bash
-pip install git+https://github.com/HinBenjamin/facto-rs   # needs a Rust toolchain
+pip install facto-rs
 ```
 
 ```python

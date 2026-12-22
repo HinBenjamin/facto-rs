@@ -5,7 +5,7 @@ edition = "2024"
 description = "Factor analysis (PCA, CA, MCA, MFA) in Rust, with Python bindings."
 license = "MIT"
 repository = "https://github.com/HinBenjamin/facto-rs"
-keywords = ["statistics", "correspondence-analysis", "factor-analysis", "multivariate"]
+keywords = ["statistics", "pca", "factor-analysis", "correspondence", "multivariate"]
 categories = ["science", "mathematics"]
 exclude = [".claude", ".github", "web", "benches", "r", "RELEASING.md"]
 

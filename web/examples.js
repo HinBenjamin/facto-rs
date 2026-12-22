@@ -1,4 +1,4 @@
-// Example data from R's FactoMineR package.
+// Example data from the R package FactoMineR.
 
 export const EXAMPLES = {
   // `decathlon`: 41 athletes; the 10 events are active, rank, points and competition supplementary, as in ?PCA.

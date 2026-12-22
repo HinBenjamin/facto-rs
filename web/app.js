@@ -4,22 +4,21 @@ import { EXAMPLES } from "./examples.js";
 
 const STRINGS = {
   en: {
-    title: "facto-rs · studio",
-    subtitle: "· studio",
-    lede: "Import a table and explore it with a principal component analysis, a correspondence analysis, a multiple correspondence analysis or a multiple factor analysis. Everything runs in your browser, in Rust compiled to WebAssembly: your data never leaves this page.",
+    title: "facto-rs studio",
     computedIn: "Computed in",
-    matches: "Matches <b>FactoMineR</b> to 1e-8",
-    yourData: "Your data", csvLabel: "Data as CSV",
+    yourData: "Data", csvLabel: "Data as CSV",
     hint: "First row: variable names. A first column of unique labels names the rows. Comma, semicolon or tab separated; empty cells and NA are missing values.",
-    analyse: "Analyse", upload: "Upload CSV",
-    examples: "Examples…", exDecathlon: "Decathlon (PCA)", exPoison: "Food poisoning (MCA)", exChildren: "Children's answers (CA)", exWine: "Loire wines (MFA)",
-    analysis: "Analysis", pca: "PCA", ca: "CA", mca: "MCA", mfa: "MFA",
-    hintMfa: "Multiple factor analysis of variables arranged in groups, each group weighing the same. Put each variable in a group in Variables; a group holds either numeric or qualitative variables.",
+    analyse: "Analyse", upload: "Import a CSV file",
+    examples: "Open an example", exDecathlon: "Decathlon (PCA)", exPoison: "Food poisoning (MCA)", exChildren: "Children's answers (CA)", exWine: "Loire wines (MFA)",
+    analysis: "Analysis", pca: "PCA", ca: "CA", mca: "MCA", mfa: "MFA", settings: "Settings", plots: "Plots", contents: "On this page",
+    name_pca: "Principal component analysis", name_ca: "Correspondence analysis", name_mca: "Multiple correspondence analysis", name_mfa: "Multiple factor analysis",
+    editCsv: "Paste or edit the data", privacy: "Your data stays in this browser: nothing is uploaded.",
+    hintMfa: "Variables are arranged in groups that all weigh the same. A group holds either numeric or qualitative variables; choose the groups in Variables.",
     groupNames: "Group names", groupN: (n) => `Group ${n}`,
-    hintMca: "Multiple correspondence analysis of the qualitative variables marked Active in Variables. Supplementary ones are placed on the plots without shaping the axes.",
-    hintPca: "Principal component analysis of the numeric variables marked Active in Variables. Supplementary ones are placed on the plots without shaping the axes.",
-    hintCaTable: "Correspondence analysis of the numeric columns marked Active in Variables, read as a table of counts. Supplementary columns are placed without shaping the axes.",
-    hintCaCross: "Correspondence analysis of the table that crosses two qualitative variables.",
+    hintMca: "The active qualitative variables build the axes. Supplementary ones are placed on the plots without shaping them; choose the roles in Variables.",
+    hintPca: "The active numeric variables build the axes. Supplementary ones are placed on the plots without shaping them; choose the roles in Variables.",
+    hintCaTable: "The active numeric columns are read as a table of counts. Supplementary columns are placed without shaping the axes; choose the roles in Variables.",
+    hintCaCross: "The table analysed crosses two qualitative variables.",
     scale: "Standardise the variables",
     caSource: "Table", caTable: "Active numeric columns", caCross: "Cross two qualitative variables",
     summary: "Summary", variance: "Variance explained",
@@ -27,7 +26,7 @@ const STRINGS = {
     ignored: (n) => `${n} ignored (missing values)`,
     exportEig: "Eigenvalues (CSV)", exportResults: "All results (CSV)",
     variables: "Variables",
-    dataTable: "Data",
+    dataTable: "Data table",
     varsHint: (n, p) => `${n} rows, ${p} variables.`,
     use: "Role", role_active: "Active", role_sup: "Supp.", role_off: "—", supTag: "supp.", variable: "Variable", type: "Type", missingCol: "Missing",
     mean: "Mean", sd: "SD", min: "Min", median: "Median", max: "Max",
@@ -45,8 +44,8 @@ const STRINGS = {
     legendPartial: " Small points: each individual as seen by one group alone; the individual is at their centre.",
     groups: "Groups",
     groupsHint: "The closer a group is to 1 on an axis, the more it is linked to that axis.",
-    details: "Details", github: "facto-rs on GitHub",
-    footerNote: "Same results as FactoMineR's <code>PCA()</code>, <code>CA()</code>, <code>MCA()</code> and <code>MFA()</code>. The sign of an axis is arbitrary.",
+    details: "Results", github: "facto-rs on GitHub",
+    conventions: "Conventions: rows with a missing value in an active variable are left out; a missing value in a supplementary numeric variable takes the mean. Variables are standardised with the standard deviation in n, while the Variables table gives the one in n − 1. The sign of an axis is arbitrary.",
     one_row: "Row", one_col: "Column", one_ind: "Individual", one_var: "Variable", one_cat: "Category", categories: "Categories",
     one_quanti: "Supplementary variable", one_qualisup: "Supplementary category", one_colsup: "Supplementary column", one_group: "Group",
     cos2Plane: "cos² (plane)", cos2OnPlane: "cos² on this plane",
@@ -71,22 +70,21 @@ const STRINGS = {
     errIndependent: "All rows have the same profile here: there is nothing for a correspondence analysis to show.",
   },
   fr: {
-    title: "facto-rs · studio",
-    subtitle: "· studio",
-    lede: "Importez un tableau et explorez-le avec une analyse en composantes principales, une analyse des correspondances, une analyse des correspondances multiples ou une analyse factorielle multiple. Tout tourne dans votre navigateur, en Rust compilé en WebAssembly : vos données ne quittent jamais cette page.",
+    title: "facto-rs studio",
     computedIn: "Calculé en",
-    matches: "Identique à <b>FactoMineR</b> à 1e-8 près",
-    yourData: "Vos données", csvLabel: "Données au format CSV",
+    yourData: "Données", csvLabel: "Données au format CSV",
     hint: "Première ligne : noms des variables. Une première colonne d'étiquettes uniques nomme les lignes. Séparateur : virgule, point-virgule ou tabulation ; cases vides et NA = valeurs manquantes.",
-    analyse: "Analyser", upload: "Importer CSV",
-    examples: "Exemples…", exDecathlon: "Décathlon (ACP)", exPoison: "Intoxication alimentaire (ACM)", exChildren: "Réponses d'enfants (AFC)", exWine: "Vins de Loire (AFM)",
-    analysis: "Analyse", pca: "ACP", ca: "AFC", mca: "ACM", mfa: "AFM",
-    hintMfa: "Analyse factorielle multiple de variables réparties en groupes, chaque groupe ayant le même poids. Rangez chaque variable dans un groupe dans Variables ; un groupe contient soit des variables numériques, soit des qualitatives.",
+    analyse: "Analyser", upload: "Importer un fichier CSV",
+    examples: "Ouvrir un exemple", exDecathlon: "Décathlon (ACP)", exPoison: "Intoxication alimentaire (ACM)", exChildren: "Réponses d'enfants (AFC)", exWine: "Vins de Loire (AFM)",
+    analysis: "Analyse", pca: "ACP", ca: "AFC", mca: "ACM", mfa: "AFM", settings: "Réglages", plots: "Graphiques", contents: "Sur cette page",
+    name_pca: "Analyse en composantes principales", name_ca: "Analyse factorielle des correspondances", name_mca: "Analyse des correspondances multiples", name_mfa: "Analyse factorielle multiple",
+    editCsv: "Coller ou modifier les données", privacy: "Vos données restent dans ce navigateur : rien n'est envoyé.",
+    hintMfa: "Les variables sont réparties en groupes de même poids. Un groupe contient soit des variables numériques, soit des qualitatives ; choisissez les groupes dans Variables.",
     groupNames: "Noms des groupes", groupN: (n) => `Groupe ${n}`,
-    hintMca: "Analyse des correspondances multiples des variables qualitatives actives dans Variables. Les supplémentaires sont placées sur les graphiques sans participer aux axes.",
-    hintPca: "Analyse en composantes principales des variables numériques actives dans Variables. Les supplémentaires sont placées sur les graphiques sans participer aux axes.",
-    hintCaTable: "Analyse des correspondances des colonnes numériques actives dans Variables, lues comme un tableau d'effectifs. Les colonnes supplémentaires sont placées sans participer aux axes.",
-    hintCaCross: "Analyse des correspondances du tableau qui croise deux variables qualitatives.",
+    hintMca: "Les variables qualitatives actives construisent les axes. Les supplémentaires sont placées sur les graphiques sans y participer ; choisissez les rôles dans Variables.",
+    hintPca: "Les variables numériques actives construisent les axes. Les supplémentaires sont placées sur les graphiques sans y participer ; choisissez les rôles dans Variables.",
+    hintCaTable: "Les colonnes numériques actives sont lues comme un tableau d'effectifs. Les colonnes supplémentaires sont placées sans participer aux axes ; choisissez les rôles dans Variables.",
+    hintCaCross: "Le tableau analysé croise deux variables qualitatives.",
     scale: "Centrer-réduire les variables",
     caSource: "Tableau", caTable: "Colonnes numériques actives", caCross: "Croiser deux variables qualitatives",
     summary: "Résumé", variance: "Variance expliquée",
@@ -94,7 +92,7 @@ const STRINGS = {
     ignored: (n) => `${n} ignoré${n > 1 ? "s" : ""} (valeurs manquantes)`,
     exportEig: "Valeurs propres (CSV)", exportResults: "Tous les résultats (CSV)",
     variables: "Variables",
-    dataTable: "Données",
+    dataTable: "Tableau de données",
     varsHint: (n, p) => `${n} lignes, ${p} variables.`,
     use: "Rôle", role_active: "Active", role_sup: "Suppl.", role_off: "—", supTag: "suppl.", variable: "Variable", type: "Type", missingCol: "Manquants",
     mean: "Moyenne", sd: "Écart-type", min: "Min", median: "Médiane", max: "Max",
@@ -112,8 +110,8 @@ const STRINGS = {
     legendPartial: " Petits points : chaque individu vu par un seul groupe ; l'individu est en leur centre.",
     groups: "Groupes",
     groupsHint: "Plus un groupe est proche de 1 sur un axe, plus il est lié à cet axe.",
-    details: "Détails", github: "facto-rs sur GitHub",
-    footerNote: "Mêmes résultats que <code>PCA()</code>, <code>CA()</code>, <code>MCA()</code> et <code>MFA()</code> de FactoMineR. Le signe d'un axe est arbitraire.",
+    details: "Résultats", github: "facto-rs sur GitHub",
+    conventions: "Conventions : les lignes ayant une valeur manquante sur une variable active sont écartées ; une valeur manquante d'une variable numérique supplémentaire est remplacée par la moyenne. La réduction utilise l'écart-type en n, le tableau Variables donne celui en n − 1. Le signe d'un axe est arbitraire.",
     one_row: "Ligne", one_col: "Colonne", one_ind: "Individu", one_var: "Variable", one_cat: "Modalité", categories: "Modalités",
     one_quanti: "Variable supplémentaire", one_qualisup: "Modalité supplémentaire", one_colsup: "Colonne supplémentaire", one_group: "Groupe",
     cos2Plane: "cos² (plan)", cos2OnPlane: "cos² sur ce plan",
@@ -144,9 +142,12 @@ const NS = "http://www.w3.org/2000/svg";
 const MAP = { id: "map", tip: "tip", w: 760, h: 560 };
 const CIRCLE = { id: "circle", tip: "circle-tip", w: 760, h: 560 }; // wide: room for the labels on both sides
 const GROUPS = { id: "groups", tip: "groups-tip", w: 560, h: 560 };
-const PAD = { l: 24, r: 24, t: 24, b: 44 };
+const PAD = { l: 44, r: 16, t: 16, b: 52 };
 // No teal here: it marks supplementary elements.
-const PALETTE = ["#4338ca", "#e2553b", "#d4a017", "#8e44ad", "#1f8fd6", "#c2416b", "#6b7a2f", "#3d3d3d"];
+// Light values of --c0 … --c6 in index.html, for the exports; checked for colour-blind readers.
+const PALETTE = ["#2456c7", "#d1432c", "#d19a00", "#d46ab0", "#1a9bc7", "#7a3fa8", "#6f8a12"];
+const COLOURS = PALETTE.map((_, k) => `var(--c${k})`);
+const NEUTRAL = "#7b8694"; // missing values, and individuals when the colours tell groups apart
 const MAX_COLOUR_LEVELS = 12;
 
 let lang = localStorage.getItem("facto-rs-lang") || (navigator.language.startsWith("fr") ? "fr" : "en");
@@ -185,9 +186,8 @@ function setLang(next) {
   localStorage.setItem("facto-rs-lang", lang);
   document.documentElement.lang = lang;
   document.title = t("title");
-  // Only our own strings go through innerHTML; data from the user never does.
   document.querySelectorAll("[data-i18n]").forEach((e) => { e.textContent = t(e.dataset.i18n); });
-  document.querySelectorAll("[data-i18n-html]").forEach((e) => { e.innerHTML = t(e.dataset.i18nHtml); });
+  document.querySelectorAll("[data-i18n-label]").forEach((e) => { e.setAttribute("aria-label", t(e.dataset.i18nLabel)); });
   document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === lang));
   renderControls();
   renderVariables();
@@ -283,7 +283,7 @@ const groupName = (g) => {
   const name = settings.groupNames[g];
   return (typeof name === "object" ? name[lang] : name) || t("groupN", g + 1);
 };
-const groupColour = (g) => PALETTE[g % PALETTE.length];
+const groupColour = (g) => COLOURS[g % COLOURS.length];
 /** The MFA groups in use, in order: `{ g, js }`, js being the indices of their variables. */
 function mfaGroups() {
   const groups = new Map();
@@ -326,7 +326,7 @@ function matrix(vars, rows) {
 
 const MISSING = "\u0000"; // the level of a missing value in a supplementary qualitative variable
 
-/** Supplementary numeric variables on `rows`; a missing value takes the mean, as in FactoMineR. */
+/** Supplementary numeric variables on `rows`; a missing value takes the mean. */
 function supNumeric(js, rows) {
   const out = new Float64Array(rows.length * js.length);
   js.forEach((j, c) => {
@@ -351,7 +351,7 @@ const pairsOf = (flat) => Array.from({ length: flat.length / 2 }, (_, k) => [fla
 
 /**
  * Category names for each set of `{ pairs, levels, varNames }`: the level, or "variable: level"
- * when several variables share that level, as FactoMineR does.
+ * when several variables share that level.
  */
 function nameCategories(sets) {
   const label = (level) => (level === MISSING ? t("missing") : level);
@@ -397,7 +397,7 @@ function runPca() {
     b: { kind: "var", names: varNames, coord: r.varCoord, contrib: r.varContrib, cos2: r.varCos2, cor: r.varCor },
     sup: supEntries(r, quantiJs, catNames),
     stats: [
-      [t("individuals") + (ignored ? ` · ${t("ignored", ignored)}` : ""), String(rows.length)],
+      [t("individuals") + (ignored ? `, ${t("ignored", ignored)}` : ""), String(rows.length)],
       [t("variablesStat"), String(vars.length)],
     ],
   };
@@ -429,7 +429,7 @@ function runMca() {
     b: { kind: "cat", names: catNames, coord: r.varCoord, contrib: r.varContrib, cos2: r.varCos2, v_test: r.varVTest },
     sup: supEntries(r, quantiJs, supNames),
     stats: [
-      [t("individuals") + (ignored ? ` · ${t("ignored", ignored)}` : ""), String(rows.length)],
+      [t("individuals") + (ignored ? `, ${t("ignored", ignored)}` : ""), String(rows.length)],
       [t("variablesStat"), String(vars.length)],
     ],
   };
@@ -483,11 +483,11 @@ function runMfa() {
     extra: active.slice(1), // the categories, when there are numeric groups too
     g: { kind: "group", names: groupNames, colours, coord: r.groupCoord, contrib: r.groupContrib, cos2: r.groupCos2 },
     // Every individual as seen by the first group, then by the second…
-    partial: { kind: "partial", names: groupNames.flatMap((group) => names.map((name) => `${name} · ${group}`)), coord: r.indPartial },
+    partial: { kind: "partial", names: groupNames.flatMap((group) => names.map((name) => `${name} (${group})`)), coord: r.indPartial },
     sup: supEntries(r, quantiJs, supNames),
     stats: [
-      [t("individuals") + (ignored ? ` · ${t("ignored", ignored)}` : ""), String(rows.length)],
-      [`${t("variablesStat")} · ${t("groups").toLocaleLowerCase(lang)}`, `${js.length} · ${groups.length}`],
+      [t("individuals") + (ignored ? `, ${t("ignored", ignored)}` : ""), String(rows.length)],
+      [`${t("variablesStat")} (${t("groups").toLocaleLowerCase(lang)})`, `${js.length} (${groups.length})`],
     ],
   };
   r.free();
@@ -568,6 +568,7 @@ function renderControls() {
   document.body.className = settings.method;
   document.querySelectorAll("[data-method]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.method === settings.method));
   const cross = settings.caSource === "cross";
+  $("method-title").textContent = t(`name_${settings.method}`);
   $("method-hint").textContent = t({ pca: "hintPca", mca: "hintMca", mfa: "hintMfa", ca: cross ? "hintCaCross" : "hintCaTable" }[settings.method]);
   $("scale").checked = settings.scale;
   $("ca-source").value = settings.caSource;
@@ -597,7 +598,7 @@ function renderVariables() {
     const s = data.summaries[j];
     const role = roleOf(j), choices = roleChoices(v);
     const box = choices.length
-      ? `<select data-var="${j}" aria-label="${escapeHtml(`${t("use")} · ${v.name}`)}">${
+      ? `<select data-var="${j}" aria-label="${escapeHtml(`${t("use")} : ${v.name}`)}">${
         choices.map((c) => `<option value="${c}" ${c === role ? "selected" : ""}>${escapeHtml(c[0] === "g" ? groupName(Number(c.slice(1))) : t(`role_${c}`))}</option>`).join("")}</select>`
       : "";
     const cells = v.type === "num"
@@ -632,7 +633,7 @@ function levelsText(levels) {
 // --- Results ------------------------------------------------------------------------
 
 const pct = (d) => (100 * view.res.eig[d]) / view.res.eig.reduce((a, b) => a + b, 0);
-const dimName = (d) => `Dim ${d + 1} · ${num(pct(d), 1)} %`;
+const dimName = (d) => `Dim ${d + 1} (${num(pct(d), 1)} %)`;
 /** Value of `field` for item `i` of a source (res.a, res.b or a supplementary entry) on dimension `d`. */
 const at = (src, field, i, d) => (d < 0 ? 0 : src[field][i * view.res.ncp + d]);
 const get = (side, field, i, d) => at(view.res[side], field, i, d);
@@ -642,6 +643,7 @@ const hasCircle = (res) => res.b.kind === "var" || res.sup.some((s) => s.plot ==
 const mapSquares = (res) => [res.b, ...(res.extra ?? [])].filter((src) => src.kind !== "var");
 
 function renderAll() {
+  $("results").hidden = !view; // before drawing: labels are measured on screen
   const pcaView = settings.method === "pca";
   $("map-title").textContent = t(pcaView ? "mapPca" : "mapCa");
   const caView = settings.method === "ca";
@@ -687,7 +689,7 @@ function renderScree() {
   Array.from(view.res.eig, (_, d) => {
     const item = document.createElement("div");
     item.className = d === view.x || d === view.y ? "on" : "";
-    item.innerHTML = `<span>Dim ${d + 1}</span><span class="bar"><i style="width:${(pct(d) / pct(0)) * 100}%"></i></span><span class="pct">${num(pct(d), 1)} %</span>`;
+    item.innerHTML = `<span>Dim ${d + 1}</span><span class="bar-track"><i style="width:${(pct(d) / pct(0)) * 100}%"></i></span><span class="pct">${num(pct(d), 1)} %</span>`;
     scree.appendChild(item);
   });
 }
@@ -699,23 +701,31 @@ function colourGroups() {
   const levels = data.summaries[settings.colour].levels.map(([level]) => level)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   // In an MCA or MFA the categories are drawn in the column red: keep that colour for them.
-  const palette = view.res.method !== "pca" ? PALETTE.filter((c) => c !== "#e2553b") : PALETTE;
+  const palette = view.res.method !== "pca" ? COLOURS.filter((_, k) => k !== 1) : COLOURS;
   const fill = new Map(levels.map((level, k) => [level, palette[k % palette.length]]));
   const entries = levels.map((level) => [level, fill.get(level)]);
-  if (v.values.includes(null)) entries.push([t("missing"), "#9b978e"]);
+  if (v.values.includes(null)) entries.push([t("missing"), NEUTRAL]);
   return {
     entries,
     of: (i) => {
       const level = v.values[view.res.a.rows[i]];
-      return level === null ? [t("missing"), "#9b978e"] : [level, fill.get(level)];
+      return level === null ? [t("missing"), NEUTRAL] : [level, fill.get(level)];
     },
   };
 }
 
 function frame(svg, { w, h }) {
   const plotW = w - PAD.l - PAD.r, plotH = h - PAD.t - PAD.b;
-  el("rect", { x: PAD.l, y: PAD.t, width: plotW, height: plotH, rx: 10, fill: "none", class: "axis" }, svg);
+  el("rect", { x: PAD.l, y: PAD.t, width: plotW, height: plotH, fill: "none", class: "axis" }, svg);
   return { plotW, plotH };
+}
+
+/** Round graduations covering [lo, hi], at most about `n`, and their number of decimals. */
+function ticks(lo, hi, n) {
+  const raw = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(raw));
+  const step = p * [1, 2, 5, 10].find((m) => m * p >= raw);
+  const first = Math.ceil(lo / step), count = Math.floor(hi / step) - first + 1;
+  return { values: Array.from({ length: count }, (_, k) => (first + k) * step), digits: Math.max(0, -Math.floor(Math.log10(step) + 1e-9)) };
 }
 
 /** Colour key in the top right corner, `x` being its right edge; returns the boxes it takes. */
@@ -757,11 +767,26 @@ function drawMap() {
   const s = 0.86 * Math.min(plotW / (x1 - x0 || 1), plotH / (y1 - y0 || 1));
   const X = (v) => PAD.l + plotW / 2 + (v - (x0 + x1) / 2) * s;
   const Y = (v) => PAD.t + plotH / 2 - (v - (y0 + y1) / 2) * s;
+  // Graduations: the same step on both axes, as they share their scale.
+  const bottom = PAD.t + plotH, right = PAD.l + plotW;
+  const inX = (px) => (px - PAD.l - plotW / 2) / s + (x0 + x1) / 2, inY = (px) => (PAD.t + plotH / 2 - px) / s + (y0 + y1) / 2;
+  const { values, digits } = ticks(Math.min(inX(PAD.l), inY(bottom)), Math.max(inX(right), inY(PAD.t)), 10);
+  for (const v of values) {
+    const x = X(v), y = Y(v);
+    if (x > PAD.l && x < right) {
+      if (v) el("line", { x1: x, x2: x, y1: PAD.t, y2: bottom, class: "grid" }, svg);
+      el("text", { x, y: bottom + 16, "text-anchor": "middle", class: "tick" }, svg, num(v, digits));
+    }
+    if (y > PAD.t && y < bottom && view.y >= 0) {
+      if (v) el("line", { x1: PAD.l, x2: right, y1: y, y2: y, class: "grid" }, svg);
+      el("text", { x: PAD.l - 7, y: y + 4, "text-anchor": "end", class: "tick" }, svg, num(v, digits));
+    }
+  }
   el("line", { x1: PAD.l, x2: PAD.l + plotW, y1: Y(0), y2: Y(0), class: "zero" }, svg);
   el("line", { x1: X(0), x2: X(0), y1: PAD.t, y2: PAD.t + plotH, class: "zero" }, svg);
 
   const placed = []; // boxes already taken, so labels avoid points, axis labels, the key and each other
-  el("text", { x: PAD.l + plotW, y: MAP.h - 16, "text-anchor": "end", class: "axis-label" }, svg, dimName(view.x));
+  el("text", { x: PAD.l + plotW, y: MAP.h - 12, "text-anchor": "end", class: "axis-label" }, svg, dimName(view.x));
   if (view.y >= 0) placed.push(el("text", { x: PAD.l + 12, y: PAD.t + 22, class: "axis-label" }, svg, dimName(view.y)).getBBox());
   if (groups) placed.push(...drawKey(svg, groups.entries, PAD.l + plotW - 14));
 
@@ -781,7 +806,7 @@ function drawMap() {
     if (p.shape === "circle") {
       const c = el("circle", { cx, cy, r: res.method === "mca" ? 3.5 : 5, class: "pt row-pt" }, g);
       if (group) c.setAttribute("style", `fill:${group[1]}`);
-      else if (partial) c.setAttribute("style", "fill:#8a867c"); // no group's colour
+      else if (partial) c.setAttribute("style", `fill:${NEUTRAL}`); // no group's colour
     } else el("rect", { x: cx - 5, y: cy - 5, width: 10, height: 10, rx: 2, class: `pt ${p.sup ? "sup-pt" : "col-pt"}` }, g);
     Object.assign(p, { g, cx, cy });
     placed.push({ x: cx - 6, y: cy - 6, width: 12, height: 12, point: true });
@@ -827,7 +852,7 @@ function drawCircle() {
     const tx = c + x * R, ty = m - y * R, len = Math.hypot(x, y) || 1;
     el("line", { x1: c, y1: m, x2: tx, y2: ty, class: sup ? "arrow sup" : "arrow",
       "marker-end": `url(#head${sup ? "-sup" : k === undefined ? "" : `-${k}`})`, ...(k !== undefined && { style: `stroke:${colours[k]}` }) }, g);
-    el("circle", { cx: tx, cy: ty, r: 9, fill: "transparent" }, g); // easier to hover than the arrow
+    el("circle", { cx: tx, cy: ty, r: 9, fill: "transparent", class: "hit" }, g); // easier to hover than the arrow
     labels.push({ sup, q, up: y >= 0 ? -13 : 13, y: ty - (y / len) * 8 + 4,
       text: el("text", { x: tx + (x / len) * 8, "text-anchor": x >= 0 ? "start" : "end", class: sup ? "lbl col sup" : "lbl col" }, g, name) });
     hover(g, CIRCLE, tipLines(src, i, name, q, k === undefined ? null : [res.g.names[k]], "cor"), tx, ty);
@@ -849,18 +874,18 @@ function drawGroups() {
   const svg = $("groups");
   svg.replaceChildren();
   const { g: src } = view.res;
-  const { plotW, plotH } = frame(svg, GROUPS);
-  const side = Math.min(plotW, plotH) - 60;
-  const x0 = PAD.l + 34, y0 = PAD.t + plotH - 30;
-  for (const v of [0, 0.5, 1]) {
-    el("line", { x1: x0, x2: x0 + side, y1: y0 - v * side, y2: y0 - v * side, class: "zero" }, svg);
-    el("line", { x1: x0 + v * side, x2: x0 + v * side, y1: y0, y2: y0 - side, class: "zero" }, svg);
-    el("text", { x: x0 + v * side, y: y0 + 16, "text-anchor": "middle", class: "key" }, svg, num(v, 1));
-    if (v) el("text", { x: x0 - 7, y: y0 - v * side + 4, "text-anchor": "end", class: "key" }, svg, num(v, 1));
+  const side = GROUPS.h - PAD.t - PAD.b;
+  const x0 = PAD.l, y0 = PAD.t + side;
+  for (const v of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
+    const cls = v ? "grid" : "zero";
+    el("line", { x1: x0, x2: x0 + side, y1: y0 - v * side, y2: y0 - v * side, class: cls }, svg);
+    el("line", { x1: x0 + v * side, x2: x0 + v * side, y1: y0, y2: PAD.t, class: cls }, svg);
+    el("text", { x: x0 + v * side, y: y0 + 16, "text-anchor": "middle", class: "tick" }, svg, num(v, 1));
+    el("text", { x: x0 - 7, y: y0 - v * side + 4, "text-anchor": "end", class: "tick" }, svg, num(v, 1));
   }
-  el("text", { x: PAD.l + plotW, y: GROUPS.h - 16, "text-anchor": "end", class: "axis-label" }, svg, dimName(view.x));
+  el("text", { x: x0 + side, y: GROUPS.h - 12, "text-anchor": "end", class: "axis-label" }, svg, dimName(view.x));
   const placed = [];
-  if (view.y >= 0) placed.push(el("text", { x: PAD.l + 12, y: PAD.t + 16, class: "axis-label" }, svg, dimName(view.y)).getBBox());
+  if (view.y >= 0) placed.push(el("text", { x: PAD.l + 12, y: PAD.t + 22, class: "axis-label" }, svg, dimName(view.y)).getBBox());
   const pts = src.names.map((name, i) => {
     const x = at(src, "coord", i, view.x), y = at(src, "coord", i, view.y);
     const g = el("g", { tabindex: 0, role: "button", "aria-label": `${name}: ${num(x, 2)} ; ${num(y, 2)}` }, svg);
@@ -876,9 +901,9 @@ function drawGroups() {
 /** Tooltip of item `i` of `src`: its kind, its `field` value and contribution (or test value) per axis, its cos². */
 function tipLines(src, i, name, q, group, field) {
   const kind = t(`one_${src.kind}`).toLocaleLowerCase(lang);
-  const extra = (d) => (src.contrib ? ` · contrib ${num(at(src, "contrib", i, d), 1)} %` : src.v_test ? ` · v-test ${num(at(src, "v_test", i, d), 2)}` : "");
+  const extra = (d) => (src.contrib ? `, contrib ${num(at(src, "contrib", i, d), 1)} %` : src.v_test ? `, v-test ${num(at(src, "v_test", i, d), 2)}` : "");
   return [
-    `<b>${escapeHtml(name)}</b> <span style="opacity:.7">${kind}${group ? ` · ${escapeHtml(group[0])}` : ""}</span>`,
+    `<b>${escapeHtml(name)}</b> <span style="opacity:.7">${kind}${group ? `, ${escapeHtml(group[0])}` : ""}</span>`,
     ...[view.x, view.y].filter((d) => d >= 0).map((d) =>
       `Dim ${d + 1} : ${field === "cor" ? "cor. " : ""}${num(at(src, field, i, d), 3)}${extra(d)}`),
     `${t("cos2OnPlane")} : ${num(q, 2)}`,
@@ -894,7 +919,7 @@ function fits(text, placed) {
 }
 function inside(text) {
   const { x, width } = text.getBBox();
-  return x >= 0 && x + width <= text.ownerSVGElement.viewBox.baseVal.width;
+  return x >= PAD.l && x + width <= text.ownerSVGElement.viewBox.baseVal.width - PAD.r;
 }
 
 function placeLabel(p, placed) {
@@ -981,13 +1006,13 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-const EXPORT_CSS = `text{font:12px system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:#1c1b19}
-.axis{stroke:#e4e1d9;fill:none}.zero{stroke:#6d6a63;stroke-dasharray:3 4;opacity:.6}.axis-label,.key{fill:#6d6a63}
-.row-pt{fill:#4338ca}.col-pt{fill:#e2553b}.lbl.col{font-weight:600}
+const EXPORT_CSS = `text{font:12px system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:#14202e}
+.axis{stroke:#dbe1e8;fill:none}.grid{stroke:#eaeef2}.zero{stroke:#586474;opacity:.7}.axis-label{font-weight:600}.key,.tick{fill:#586474}.tick{font-size:11px}
+.row-pt{fill:#2456c7}.col-pt{fill:#d1432c}.lbl.col{font-weight:600}
 .lbl{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
-.unit{fill:none;stroke:#6d6a63;opacity:.6}.arrow{stroke:#e2553b;stroke-width:1.6}.arrow-head{fill:#e2553b}
-.sup-pt{fill:#fff;stroke:#0f9d77;stroke-width:2}.lbl.sup{fill:#0f9d77;font-style:italic}
-.arrow.sup{stroke:#0f9d77;stroke-dasharray:5 4}.arrow-head.sup{fill:#0f9d77}`;
+.unit{fill:none;stroke:#586474;opacity:.7}.arrow{stroke:#d1432c;stroke-width:1.6}.arrow-head{fill:#d1432c}
+.sup-pt{fill:#fff;stroke:#0a7d62;stroke-width:2}.lbl.sup{fill:#0a7d62;font-style:italic}
+.arrow.sup{stroke:#0a7d62;stroke-dasharray:5 4}.arrow-head.sup{fill:#0a7d62}`;
 
 // Exports always use the light palette on white, whatever the screen theme: they go into reports.
 function svgString({ id, w, h }) {
@@ -1003,7 +1028,8 @@ function svgString({ id, w, h }) {
   bg.setAttribute("height", h);
   bg.setAttribute("fill", "#fff");
   svg.prepend(style, bg);
-  return new XMLSerializer().serializeToString(svg);
+  // Real colours instead of the page's variables, which mean nothing outside it.
+  return new XMLSerializer().serializeToString(svg).replace(/var\(--c(\d)\)/g, (_, k) => PALETTE[k]);
 }
 
 const fileName = (plot) => (plot === CIRCLE ? "facto-rs-variables" : plot === GROUPS ? "facto-rs-groups" : { mfa: "facto-rs-mfa-map", pca: "facto-rs-individuals", mca: "facto-rs-mca-map", ca: "facto-rs-map" }[view.res.method]);
@@ -1060,18 +1086,19 @@ function exportEig() {
 
 await init();
 const loadExample = (name) => {
+  $("example").value = name;
   $("csv").value = EXAMPLES[name].csv;
   load(EXAMPLES[name].csv, EXAMPLES[name]);
 };
-$("run").addEventListener("click", () => load($("csv").value));
-$("csv").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) load($("csv").value); });
+const loadCsv = () => { $("example").value = ""; load($("csv").value); };
+$("run").addEventListener("click", loadCsv);
+$("csv").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) loadCsv(); });
 $("example").addEventListener("change", (e) => {
   if (e.target.value) loadExample(e.target.value);
-  e.target.value = "";
 });
 $("file").addEventListener("change", async (e) => {
   const file = e.target.files[0];
-  if (file) { $("csv").value = await file.text(); load($("csv").value); }
+  if (file) { $("csv").value = await file.text(); loadCsv(); }
 });
 const changeSettings = (fn) => () => { fn(); renderControls(); renderVariables(); analyse(); };
 document.querySelectorAll("[data-method]").forEach((b) => b.addEventListener("click", changeSettings(() => { settings.method = b.dataset.method; })));

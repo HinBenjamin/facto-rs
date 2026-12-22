@@ -1,14 +1,14 @@
-//! Factor analysis in Rust, validated against R's FactoMineR.
+//! Factor analysis in Rust: PCA, CA, MCA and MFA.
 //!
 //! Correspondence analysis ([`ca`]), principal component analysis ([`pca`]),
 //! multiple correspondence analysis ([`mca`]) and multiple factor analysis ([`mfa`]).
 
 use nalgebra::{DMatrix, DVector, SymmetricEigen};
 
-/// Result of a correspondence analysis, laid out like FactoMineR's `CA()`.
+/// Result of a correspondence analysis.
 ///
 /// Coordinates have one column per kept dimension. The sign of a dimension is
-/// arbitrary (as in any SVD), so it may be flipped compared to FactoMineR.
+/// arbitrary, as in any SVD.
 #[derive(Debug, Clone)]
 pub struct Ca {
     /// Eigenvalues of every non-trivial dimension, largest first.
@@ -97,7 +97,7 @@ pub fn ca_with(
     Ok(Ca { eig, row_coord, row_contrib, row_cos2, col_coord, col_contrib, col_cos2, row_sup, col_sup })
 }
 
-/// Result of a principal component analysis, laid out like FactoMineR's `PCA()`.
+/// Result of a principal component analysis.
 ///
 /// As for [`Ca`], the sign of each dimension is arbitrary.
 #[derive(Debug, Clone)]
@@ -151,10 +151,10 @@ pub struct QualiSup {
 
 /// Principal component analysis of `data` (individuals in rows, variables in
 /// columns), keeping `ncp` dimensions. With `scale`, variables are standardised
-/// first (FactoMineR's default `scale.unit = TRUE`).
+/// first.
 ///
 /// The data must be at least 2x2, finite, with no constant column. Individuals
-/// all weigh the same; standard deviations divide by n, as in FactoMineR.
+/// all weigh the same; standard deviations divide by n.
 pub fn pca(data: &DMatrix<f64>, scale: bool, ncp: usize) -> Result<Pca, String> {
     pca_with(data, scale, ncp, Supplementary::default())
 }
@@ -217,7 +217,7 @@ pub fn pca_with(data: &DMatrix<f64>, scale: bool, ncp: usize, sup: Supplementary
     Ok(Pca { eig, ind_coord, ind_contrib, ind_cos2, var_coord, var_cor, var_contrib, var_cos2, quanti_sup, quali_sup })
 }
 
-/// Result of a multiple correspondence analysis, laid out like FactoMineR's `MCA()`.
+/// Result of a multiple correspondence analysis.
 ///
 /// Category rows follow [`Mca::categories`]. As for [`Ca`], the sign of each
 /// dimension is arbitrary.
@@ -316,14 +316,14 @@ pub fn mca_with(codes: &DMatrix<usize>, ncp: usize, sup: Supplementary) -> Resul
 /// A group of variables of an [`mfa`], measured on the same individuals as the others.
 #[derive(Debug, Clone)]
 pub enum Group {
-    /// Numeric variables, one per column. With `scale` they are standardised
-    /// (FactoMineR's type "s"), otherwise only centred (type "c").
+    /// Numeric variables, one per column. With `scale` they are standardised,
+    /// otherwise only centred.
     Quanti { data: DMatrix<f64>, scale: bool },
     /// Qualitative variables as category numbers, one per column (type "n").
     Quali(DMatrix<usize>),
 }
 
-/// Result of a multiple factor analysis, laid out like FactoMineR's `MFA()`.
+/// Result of a multiple factor analysis.
 ///
 /// As for [`Ca`], the sign of each dimension is arbitrary.
 #[derive(Debug, Clone)]
@@ -800,7 +800,7 @@ mod python {
 
     /// Principal component analysis (individuals in rows, variables in columns).
     ///
-    /// With `scale=True` (the default, as in FactoMineR) variables are
+    /// With `scale=True` (the default) variables are
     /// standardised. Returns a dict of numpy arrays: eig, ind_coord,
     /// ind_contrib, ind_cos2, var_coord, var_cor, var_contrib, var_cos2.
     /// Supplementary numeric variables (`quanti_sup`, a 2-D array-like) add
@@ -875,7 +875,7 @@ mod python {
     /// Multiple factor analysis of variables arranged in groups.
     ///
     /// `groups` is a sequence of tables with the same rows. `types` gives each
-    /// group's type, as in FactoMineR: "s" for standardised numeric variables (the
+    /// group's type: "s" for standardised numeric variables (the
     /// default for every group), "c" for centred ones, "n" for qualitative
     /// variables (rows of values read with `str()`).
     ///

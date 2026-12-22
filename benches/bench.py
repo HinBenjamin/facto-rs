@@ -1,7 +1,7 @@
 """Time facto-rs against prince on random contingency tables.
 
     pip install maturin prince pandas && maturin develop --release
-    python benches/bench.py           # then: Rscript benches/bench_factominer.R
+    python benches/bench.py
 """
 import time
 import warnings

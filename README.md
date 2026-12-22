@@ -2,22 +2,17 @@
 
 [![ci](https://github.com/HinBenjamin/facto-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/HinBenjamin/facto-rs/actions/workflows/ci.yml)
 
-Factor analysis in Rust, checked number by number against R's
-[FactoMineR](http://factominer.free.fr/), and usable from Python.
+Factor analysis for Rust, Python and the browser: principal component analysis
+(PCA), correspondence analysis (CA), multiple correspondence analysis (MCA) and
+multiple factor analysis (MFA), from a single Rust core.
 
-There was no correspondence analysis, MCA or MFA in the Rust ecosystem. One
-Rust core can serve Python, R and WebAssembly instead of every language
-re-implementing the methods.
+## Studio
 
-## Try it in your browser
-
-**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** is a small statistics studio running facto-rs compiled to WebAssembly (190 KB).
-Import a CSV with numeric and qualitative columns, see a summary of every
-variable, then run a PCA (individuals map coloured by a group, correlation
-circle), a correspondence analysis (of a table of counts, or crossing two
-qualitative variables), an MCA of questionnaire answers or an MFA of variables
-arranged in groups. Export the plots (SVG, PNG) and the results (CSV). In
-English or French. Your data never leaves the page.
+**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** runs the library in your browser, compiled to WebAssembly (190 KB).
+Import a CSV file, choose the role of each variable, and read the factor maps,
+the correlation circle, the contributions and the cos². Plots export to SVG and
+PNG, results to CSV. The interface is in English and French, and your data never
+leaves the page.
 
 ![facto-rs studio](https://raw.githubusercontent.com/HinBenjamin/facto-rs/main/web/screenshot.jpg)
 
@@ -28,27 +23,23 @@ To run it locally (source in `web/`):
 python3 -m http.server -d web 8000      # then open http://localhost:8000
 ```
 
-## Fast
+## Performance
 
-Correspondence analysis on random contingency tables, best of several runs,
-called from Python (facto-rs, prince) or R (FactoMineR):
+Correspondence analysis of random contingency tables, called from Python, best
+of several runs:
 
-| Table | facto-rs | [prince](https://github.com/MaxHalford/prince) 0.24 | FactoMineR 2.18 | vs prince | vs FactoMineR |
-|---|---:|---:|---:|---:|---:|
-| 50 × 10 | **0.01 ms** | 2.9 ms | < 1 ms | **~200×** | — |
-| 500 × 50 | **0.46 ms** | 4.3 ms | 8 ms | **~9×** | **~17×** |
-| 5 000 × 200 | **24 ms** | 45 ms | 199 ms | **~2×** | **~8×** |
-| 20 000 × 500 | **0.3 s** | 0.4 s | 2.9 s | **~1.3×** | **~9×** |
+| Table | facto-rs | [prince](https://github.com/MaxHalford/prince) 0.24 |
+|---|---:|---:|
+| 50 × 10 | **0.01 ms** | 2.9 ms |
+| 500 × 50 | **0.46 ms** | 4.3 ms |
+| 5 000 × 200 | **24 ms** | 45 ms |
+| 20 000 × 500 | **0.3 s** | 0.4 s |
 
-The gain is largest on the tables CA is usually run on (up to a few hundred
-rows), where prince's pandas overhead dominates. On very large tables, both
-spend their time in the same matrix products and the gap narrows.
-
-How it was measured: Apple M1 (8 cores), macOS. facto-rs computes everything
-FactoMineR's `CA()` returns (coordinates, contributions, cos²); prince is timed
-on `fit` + coordinates + cos², so it does less work. FactoMineR is timed with
-`system.time`, which cannot measure under 1 ms. Reproduce with
-`python benches/bench.py` and `Rscript benches/bench_factominer.R`.
+Measured on an Apple M1 (8 cores), macOS. facto-rs computes coordinates,
+contributions and cos²; prince is timed on `fit`, coordinates and cos². On small
+tables most of prince's time is pandas overhead; on very large ones both spend
+their time in the same matrix products and the gap narrows. Reproduce with
+`python benches/bench.py`.
 
 ## Methods
 
@@ -80,13 +71,13 @@ res = facto_rs.mca(df.values, ncp=5)   # rows of answers; each value is read wit
 res["categories"]    # (variable index, level) of each row of var_coord, var_contrib, var_cos2, var_v_test
 res["eta2"]          # correlation ratio of each variable with each dimension
 
-# Tables with the same rows; types as in FactoMineR: "s" standardised, "c" centred, "n" qualitative.
+# Tables with the same rows; types: "s" standardised, "c" centred, "n" qualitative.
 res = facto_rs.mfa([smell, taste, origin], types=["s", "s", "n"], ncp=5)
 res["group_coord"]   # also group_contrib, group_cos2, ind_partial (one array per group), ind_coord, …
 res["variables"]     # (group, column) of each row of var_coord, var_cor, var_contrib, var_cos2
 res["categories"]    # (group, column, level) of each row of cat_coord, cat_contrib, cat_cos2, cat_v_test
 
-# Supplementary elements are placed on the axes without shaping them, as in FactoMineR.
+# Supplementary elements are placed on the axes without shaping them.
 res = facto_rs.pca(data, quanti_sup=other_numbers, quali_sup=df[["Competition"]].values)
 res["quanti_sup_cor"]   # also quanti_sup_coord, _cos2; quali_sup_categories, _coord, _cos2, _v_test, _eta2
 res = facto_rs.ca(table, row_sup=more_rows, col_sup=more_columns)   # adds row_sup_coord, col_sup_cos2, …
@@ -120,19 +111,26 @@ let res = facto_rs::pca_with(&table, true, 5, sup)?;
 println!("{}", res.quanti_sup.unwrap().cor);
 ```
 
-## Same results as FactoMineR
+## Validation
 
-The tests compare every output of `CA()` (eigenvalues, coordinates,
-contributions, cos²) on FactoMineR's `children` data, and every output of
-`PCA()` on its `decathlon` data (standardised, unstandardised, and with fewer
-rows than columns), and every output of `MCA()` (with test values and η²) on
-its `poison` data, to 1e-8. For `MFA()` (`wine` and `poison` data) they compare
-the eigenvalues, individuals, partial points, groups, variables and categories;
-the RV and Lg coefficients, partial axes and within inertias are not computed. As with any
-SVD-based method, the sign of a dimension is arbitrary and may be flipped
-compared to FactoMineR.
+The test suite compares the results with reference values, to a tolerance of 1e-8:
 
-Regenerate the reference values with `Rscript tests/data/make_reference.R`.
+| Method | Dataset | Checked |
+|---|---|---|
+| PCA | `decathlon`: standardised, centred, fewer rows than columns | eigenvalues, coordinates, correlations, contributions, cos² |
+| CA | `children` | eigenvalues, coordinates, contributions, cos² |
+| MCA | `poison` | the same, with test values and η² |
+| MFA | `wine`, `poison`: numeric groups, then numeric and qualitative ones | eigenvalues, individuals, partial points, groups, variables, categories |
+
+Supplementary elements are checked for all four methods. The RV and Lg
+coefficients, partial axes and within inertias of an MFA are not computed.
+
+Conventions: individuals have equal weights, standard deviations divide by n,
+and the sign of a dimension is arbitrary, as in any SVD-based method.
+
+The datasets and the reference values come from the R package
+[FactoMineR](http://factominer.free.fr/) 2.18; `tests/data/make_reference.R`
+regenerates them.
 
 ## Develop
 

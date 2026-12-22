@@ -1,0 +1,32 @@
+/* Colours, type and controls shared by the home page and the studio. */
+:root {
+  --bg: #09090b; --surface: #111113; --raised: #18181b; --line: #2a2a2f; --grid: #1c1c20;
+  --ink: #ededf0; --muted: #a1a1aa;
+  --accent: #3dff8f; --accent-dim: #14663a; --second: #a688ff;
+  --pixel: "Press Start 2P", ui-monospace, monospace;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.65 var(--mono); -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-underline-offset: 4px; }
+h1, .brand { font-family: var(--pixel); font-weight: 400; }
+.brand { font-size: 13px; color: var(--ink); text-decoration: none; }
+::selection { background: var(--accent); color: var(--bg); }
+:is(a, button, select, textarea, input, summary, [tabindex]):focus-visible, .file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Arcade buttons: they lift off a hard shadow on hover and sink when pressed. */
+.btn {
+  display: inline-block; padding: 9px 16px; border: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--ink);
+  font: inherit; text-decoration: none; cursor: pointer; transition: transform 0.08s steps(2), box-shadow 0.08s steps(2);
+}
+.btn:hover { transform: translate(-3px, -3px); box-shadow: 3px 3px 0 var(--bg), 4px 4px 0 1px var(--muted); }
+.btn:active { transform: none; box-shadow: none; }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
+.primary:hover { box-shadow: 6px 6px 0 var(--accent-dim); }
+
+.lang { display: inline-flex; gap: 2px; }
+.lang button { border: 0; background: none; padding: 5px 8px; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+.lang button:hover { color: var(--ink); }
+.lang button[aria-pressed="true"] { color: var(--bg); background: var(--ink); }

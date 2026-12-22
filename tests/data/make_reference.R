@@ -107,3 +107,39 @@ sup <- list(
   )
 )
 write_json(sup, "tests/data/supplementary.json", digits = NA, auto_unbox = TRUE, pretty = TRUE)
+
+# MFA: the `wine` example of ?MFA (origin and overall judgement supplementary),
+# the same active groups with one left unstandardised, and the `poison` example
+# of ?MFA, which mixes numeric and qualitative groups.
+data(wine)
+# `ncp`: the dimensions that carry inertia; MFA() would also return empty ones.
+mfa_case <- function(x, group, type, ncp, sup = NULL) {
+  res <- MFA(x, group = group, type = type, num.group.sup = sup, ncp = ncp, graph = FALSE)
+  ends <- cumsum(group)
+  active <- setdiff(seq_along(group), sup)
+  # FactoMineR interleaves the groups' partial points: one matrix per group here.
+  partial <- lapply(seq_along(active), function(g) m(res$ind$coord.partiel[seq(g, nrow(res$ind$coord.partiel), by = length(active)), ]))
+  out <- list(
+    groups = lapply(active, function(g) {
+      v <- x[, (ends[g] - group[g] + 1):ends[g], drop = FALSE]
+      list(type = type[g], data = if (type[g] == "n") codes(v) else m(v))
+    }),
+    eig = unname(res$eig[, 1]),
+    ind_coord = m(res$ind$coord), ind_contrib = m(res$ind$contrib), ind_cos2 = m(res$ind$cos2), ind_partial = partial,
+    group_coord = m(res$group$coord), group_contrib = m(res$group$contrib), group_cos2 = m(res$group$cos2)
+  )
+  if (!is.null(res[["quanti.var"]])) out$var <- lapply(res[["quanti.var"]][c("coord", "cor", "contrib", "cos2")], m)
+  if (!is.null(res[["quali.var"]])) out$cat <- lapply(res[["quali.var"]][c("coord", "contrib", "cos2", "v.test")], m)
+  if (!is.null(sup)) out$sup <- list(
+    quanti = lapply(res$quanti.var.sup[c("coord", "cor", "cos2")], m),
+    quali = lapply(res$quali.var.sup[c("coord", "cos2", "v.test")], m))
+  out
+}
+mfa <- list(
+  factominer = as.character(packageVersion("FactoMineR")),
+  wine = c(mfa_case(wine, c(2, 5, 3, 10, 9, 2), c("n", rep("s", 5)), 20, sup = c(1, 6)),
+           list(sup_quanti = m(wine[, 30:31]), sup_quali = codes(wine[, 1:2]))),
+  wine_centred = mfa_case(wine[, 3:29], c(5, 3, 10, 9), c("s", "c", "s", "s"), 20),
+  poison = mfa_case(poison, c(2, 2, 5, 6), c("s", "n", "n", "n"), 15)
+)
+write_json(mfa, "tests/data/mfa.json", digits = NA, auto_unbox = TRUE, pretty = TRUE)

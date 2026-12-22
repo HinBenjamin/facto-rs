@@ -2,7 +2,7 @@
 name = "facto-rs"
 version = "0.2.1"
 edition = "2024"
-description = "Factor analysis (PCA, CA, MCA) in Rust, validated against FactoMineR, with Python bindings."
+description = "Factor analysis (PCA, CA, MCA, MFA) in Rust, validated against FactoMineR, with Python bindings."
 license = "MIT"
 repository = "https://github.com/HinBenjamin/facto-rs"
 keywords = ["statistics", "correspondence-analysis", "factor-analysis", "multivariate"]

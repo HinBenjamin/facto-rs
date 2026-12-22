@@ -11,6 +11,7 @@ REF = json.loads((DATA / "children_ca.json").read_text())
 PCA_REF = json.loads((DATA / "decathlon_pca.json").read_text())
 MCA_REF = json.loads((DATA / "poison_mca.json").read_text())
 SUP_REF = json.loads((DATA / "supplementary.json").read_text())
+MFA_REF = json.loads((DATA / "mfa.json").read_text())
 
 
 def align(got, want):
@@ -93,3 +94,37 @@ def test_supplementary_elements_match_factominer():
     res = facto_rs.mca(ref["codes"], ncp=50, quanti_sup=ref["quanti"], quali_sup=ref["quali"])
     np.testing.assert_allclose(res["quali_sup_cos2"], ref["quali_sup"]["cos2"], atol=1e-8)
     np.testing.assert_allclose(res["quanti_sup_cos2"], ref["quanti_sup"]["cos2"], atol=1e-8)
+
+
+def test_mfa_matches_factominer_with_numeric_and_qualitative_groups():
+    ref = MFA_REF["poison"]
+    groups = [g["data"] for g in ref["groups"]]
+    types = [g["type"] for g in ref["groups"]]
+    groups[1] = [[f"level {c}" for c in row] for row in groups[1]]  # any value goes, as in mca()
+    res = facto_rs.mfa(groups, types, ncp=50)
+    sign = np.sign(np.sum(res["ind_coord"] * np.array(ref["ind_coord"]), axis=0))
+    np.testing.assert_allclose(res["eig"], ref["eig"], atol=1e-8)
+    np.testing.assert_allclose(res["ind_coord"] * sign, ref["ind_coord"], atol=1e-8)
+    np.testing.assert_allclose(res["group_coord"], ref["group_coord"], atol=1e-8)
+    np.testing.assert_allclose(res["var_cos2"], ref["var"]["cos2"], atol=1e-8)
+    np.testing.assert_allclose(res["cat_contrib"], ref["cat"]["contrib"], atol=1e-7)
+    assert len(res["ind_partial"]) == 4
+    np.testing.assert_allclose(np.mean(res["ind_partial"], axis=0), res["ind_coord"], atol=1e-8)
+    assert res["variables"] == [(0, 0), (0, 1)]
+    assert res["categories"][:2] == [(1, 0, "level 0"), (1, 0, "level 1")]
+
+
+def test_mfa_defaults_to_standardised_groups_and_takes_supplementary_variables():
+    ref = MFA_REF["wine"]
+    res = facto_rs.mfa([g["data"] for g in ref["groups"]], ncp=50, quanti_sup=ref["sup_quanti"], quali_sup=ref["sup_quali"])
+    np.testing.assert_allclose(res["eig"], ref["eig"], atol=1e-8)
+    np.testing.assert_allclose(res["quanti_sup_cos2"], ref["sup"]["quanti"]["cos2"], atol=1e-8)
+    np.testing.assert_allclose(res["quali_sup_cos2"], ref["sup"]["quali"]["cos2"], atol=1e-8)
+
+
+def test_mfa_rejects_bad_types():
+    table = [[1.0], [2.0], [4.0]]
+    with pytest.raises(ValueError, match="2 groups but 1 types"):
+        facto_rs.mfa([table, table], ["s"])
+    with pytest.raises(ValueError, match='group 1: type must be'):
+        facto_rs.mfa([table, table], ["s", "x"])

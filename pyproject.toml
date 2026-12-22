@@ -5,7 +5,7 @@ build-backend = "maturin"
 [project]
 name = "facto-rust"  # PyPI refuses "facto-rs": too similar to the existing "factors"
 dynamic = ["version"]  # taken from Cargo.toml
-description = "Factor analysis (PCA, CA, MCA) in Rust, validated against FactoMineR."
+description = "Factor analysis (PCA, CA, MCA, MFA) in Rust, validated against FactoMineR."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

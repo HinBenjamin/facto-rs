@@ -1,7 +1,7 @@
 //! Factor analysis in Rust, validated against R's FactoMineR.
 //!
-//! Correspondence analysis ([`ca`]), principal component analysis ([`pca`]) and
-//! multiple correspondence analysis ([`mca`]).
+//! Correspondence analysis ([`ca`]), principal component analysis ([`pca`]),
+//! multiple correspondence analysis ([`mca`]) and multiple factor analysis ([`mfa`]).
 
 use nalgebra::{DMatrix, DVector, SymmetricEigen};
 
@@ -73,21 +73,9 @@ pub fn ca_with(
     });
     let k = (n_rows - 1).min(n_cols - 1);
     let ncp = ncp.min(k);
-    // nalgebra's SVD gives singular vectors accurate to only ~1e-7 here, while the
-    // symmetric eigendecomposition of the small Gram matrix is accurate to ~1e-16.
-    let (eig, row_coord, col_coord) = if n_rows >= n_cols {
-        let (eig, v) = gram_axes(&s, ncp);
-        let sv = &s * &v;
-        let row = DMatrix::from_fn(n_rows, ncp, |i, d| sv[(i, d)] / r[i].sqrt());
-        let col = DMatrix::from_fn(n_cols, ncp, |j, d| v[(j, d)] * eig[d].max(0.0).sqrt() / c[j].sqrt());
-        (eig, row, col)
-    } else {
-        let (eig, u) = gram_axes(&s.transpose(), ncp);
-        let su = s.transpose() * &u;
-        let row = DMatrix::from_fn(n_rows, ncp, |i, d| u[(i, d)] * eig[d].max(0.0).sqrt() / r[i].sqrt());
-        let col = DMatrix::from_fn(n_cols, ncp, |j, d| su[(j, d)] / c[j].sqrt());
-        (eig, row, col)
-    };
+    let (eig, left, right) = axes(&s, ncp);
+    let row_coord = DMatrix::from_fn(n_rows, ncp, |i, d| left[(i, d)] / r[i].sqrt());
+    let col_coord = DMatrix::from_fn(n_cols, ncp, |j, d| right[(j, d)] / c[j].sqrt());
     let eig = eig.rows(0, k).into_owned();
 
     let row_contrib = DMatrix::from_fn(n_rows, ncp, |i, d| 100.0 * r[i] * row_coord[(i, d)].powi(2) / eig[d]);
@@ -197,15 +185,8 @@ pub fn pca_with(data: &DMatrix<f64>, scale: bool, ncp: usize, sup: Supplementary
     let y = &z / nf.sqrt();
     let k = (n - 1).min(p);
     let ncp = ncp.min(k);
-    let (eig, ind_coord, var_coord) = if n >= p {
-        let (eig, v) = gram_axes(&y, ncp);
-        let var = DMatrix::from_fn(p, ncp, |j, d| v[(j, d)] * eig[d].max(0.0).sqrt());
-        (eig, &z * &v, var)
-    } else {
-        let (eig, u) = gram_axes(&y.transpose(), ncp);
-        let ind = DMatrix::from_fn(n, ncp, |i, d| u[(i, d)] * (nf * eig[d].max(0.0)).sqrt());
-        (eig, ind, y.transpose() * &u)
-    };
+    let (eig, left, var_coord) = axes(&y, ncp);
+    let ind_coord = left * nf.sqrt();
     let eig = eig.rows(0, k).into_owned();
 
     let ind_dist2: Vec<f64> = (0..n).map(|i| z.row(i).norm_squared()).collect();
@@ -332,6 +313,222 @@ pub fn mca_with(codes: &DMatrix<usize>, ncp: usize, sup: Supplementary) -> Resul
     })
 }
 
+/// A group of variables of an [`mfa`], measured on the same individuals as the others.
+#[derive(Debug, Clone)]
+pub enum Group {
+    /// Numeric variables, one per column. With `scale` they are standardised
+    /// (FactoMineR's type "s"), otherwise only centred (type "c").
+    Quanti { data: DMatrix<f64>, scale: bool },
+    /// Qualitative variables as category numbers, one per column (type "n").
+    Quali(DMatrix<usize>),
+}
+
+/// Result of a multiple factor analysis, laid out like FactoMineR's `MFA()`.
+///
+/// As for [`Ca`], the sign of each dimension is arbitrary.
+#[derive(Debug, Clone)]
+pub struct Mfa {
+    /// Eigenvalues of every dimension, largest first.
+    pub eig: DVector<f64>,
+    pub ind_coord: DMatrix<f64>,
+    pub ind_contrib: DMatrix<f64>,
+    pub ind_cos2: DMatrix<f64>,
+    /// Coordinates of the individuals as seen by each group alone (one matrix per
+    /// group); `ind_coord` is their mean.
+    pub ind_partial: Vec<DMatrix<f64>>,
+    /// Link between each group and each dimension, from 0 to 1.
+    pub group_coord: DMatrix<f64>,
+    pub group_contrib: DMatrix<f64>,
+    pub group_cos2: DMatrix<f64>,
+    /// `(group, column)` of each numeric variable, the rows of the `var_` matrices.
+    pub variables: Vec<(usize, usize)>,
+    pub var_coord: DMatrix<f64>,
+    pub var_cor: DMatrix<f64>,
+    pub var_contrib: DMatrix<f64>,
+    pub var_cos2: DMatrix<f64>,
+    /// `(group, column, code)` of each category, the rows of the `cat_` matrices.
+    pub categories: Vec<(usize, usize, usize)>,
+    /// Barycentre of each category's individuals.
+    pub cat_coord: DMatrix<f64>,
+    pub cat_contrib: DMatrix<f64>,
+    pub cat_cos2: DMatrix<f64>,
+    pub cat_v_test: DMatrix<f64>,
+    /// Supplementary variables, when [`mfa_with`] was given some.
+    pub quanti_sup: Option<QuantiSup>,
+    pub quali_sup: Option<QualiSup>,
+}
+
+/// Multiple factor analysis of variables arranged in groups, keeping `ncp` dimensions.
+///
+/// Each group is weighted by the inverse of the first eigenvalue of its own
+/// analysis (PCA, or MCA for a qualitative group), so that none dominates the
+/// first dimension. There must be at least 2 groups, with the same rows.
+pub fn mfa(groups: &[Group], ncp: usize) -> Result<Mfa, String> {
+    mfa_with(groups, ncp, Supplementary::default())
+}
+
+/// [`mfa`] with supplementary variables: numeric ones are placed by their
+/// correlations, categories at the barycentre of their individuals.
+pub fn mfa_with(groups: &[Group], ncp: usize, sup: Supplementary) -> Result<Mfa, String> {
+    if groups.len() < 2 {
+        return Err(format!("at least 2 groups are needed, got {}", groups.len()));
+    }
+    let shape = |g: &Group| match g {
+        Group::Quanti { data, .. } => data.shape(),
+        Group::Quali(codes) => codes.shape(),
+    };
+    let n = shape(&groups[0]).0;
+    if n < 2 {
+        return Err(format!("groups must have at least 2 rows, got {n}"));
+    }
+    let nf = n as f64;
+
+    let mut variables = Vec::new();
+    let mut categories = Vec::new();
+    let mut var_sd = Vec::new(); // of each numeric variable, as analysed
+    let mut var_weight = Vec::new(); // of its group
+    let mut var_cols = Vec::new(); // columns of `y` holding numeric variables...
+    let mut cat_cols = Vec::new(); // ...and categories
+    let mut quali_columns = Vec::new(); // the qualitative variables, side by side
+    let mut blocks = Vec::with_capacity(groups.len());
+    let mut group_dist2 = Vec::with_capacity(groups.len());
+    let (mut width, mut n_quali) = (0, 0);
+    for (g, group) in groups.iter().enumerate() {
+        let (rows, cols) = shape(group);
+        if rows != n {
+            return Err(format!("group {g} must have {n} rows, got {rows}"));
+        }
+        if cols == 0 {
+            return Err(format!("group {g} has no variables"));
+        }
+        // Columns such that the group's own analysis is the decomposition of `block`.
+        let mut block = match group {
+            Group::Quanti { data, scale } => {
+                if data.iter().any(|x| !x.is_finite()) {
+                    return Err(format!("group {g} must contain finite values"));
+                }
+                if let Some(j) = (0..cols).position(|j| data.column(j).max() == data.column(j).min()) {
+                    return Err(format!("group {g}: column {j} is constant"));
+                }
+                let mut z = data.clone();
+                for (j, mut col) in z.column_iter_mut().enumerate() {
+                    let mean = col.mean();
+                    col.add_scalar_mut(-mean);
+                    let sd = col.norm() / nf.sqrt();
+                    col.unscale_mut(nf.sqrt() * if *scale { sd } else { 1.0 });
+                    variables.push((g, j));
+                    var_sd.push(if *scale { 1.0 } else { sd });
+                }
+                var_cols.extend(width..width + cols);
+                z
+            }
+            Group::Quali(codes) => {
+                let levels = categories_of(codes).map_err(|v| format!("group {g}: variable {v} has a single category"))?;
+                let mut z = DMatrix::zeros(n, levels.len());
+                for (&(v, code), mut col) in levels.iter().zip(z.column_iter_mut()) {
+                    col.iter_mut().zip(codes.column(v).iter()).for_each(|(x, &c)| *x = f64::from(u8::from(c == code)));
+                    let share = col.mean();
+                    col.add_scalar_mut(-share);
+                    col.unscale_mut((nf * share * cols as f64).sqrt());
+                    categories.push((g, v, code));
+                }
+                cat_cols.extend(width..width + levels.len());
+                quali_columns.extend(codes.column_iter());
+                n_quali += cols;
+                z
+            }
+        };
+        let own = axes(&block, 0).0;
+        block.unscale_mut(own[0].sqrt());
+        // Squared norm of the group's (weighted) matrix of scalar products.
+        group_dist2.push(own.norm_squared() / own[0].powi(2));
+        if let Group::Quanti { .. } = group {
+            var_weight.extend(std::iter::repeat_n(own[0].recip(), cols));
+        }
+        width += block.ncols();
+        blocks.push(block);
+    }
+
+    let mut y = DMatrix::zeros(n, width);
+    let mut start = 0;
+    for block in &blocks {
+        y.columns_mut(start, block.ncols()).copy_from(block);
+        start += block.ncols();
+    }
+    let k = (n - 1).min(width - n_quali);
+    let ncp = ncp.min(k);
+    let (eig, left, right) = axes(&y, ncp);
+    let eig = eig.rows(0, k).into_owned();
+    let ind_coord = left * nf.sqrt();
+
+    let ind_dist2: Vec<f64> = (0..n).map(|i| nf * y.row(i).norm_squared()).collect();
+    let ind_contrib = DMatrix::from_fn(n, ncp, |i, d| 100.0 * ind_coord[(i, d)].powi(2) / (nf * eig[d]));
+    let ind_cos2 = DMatrix::from_fn(n, ncp, |i, d| ind_coord[(i, d)].powi(2) / ind_dist2[i]);
+
+    let contrib = DMatrix::from_fn(width, ncp, |j, d| 100.0 * right[(j, d)].powi(2) / eig[d]);
+    let mut ind_partial = Vec::with_capacity(blocks.len());
+    let mut group_contrib = DMatrix::zeros(blocks.len(), ncp);
+    let mut start = 0;
+    for (g, block) in blocks.iter().enumerate() {
+        let mut partial = block * right.rows(start, block.ncols()) * (blocks.len() as f64 * nf.sqrt());
+        for (d, mut col) in partial.column_iter_mut().enumerate() {
+            col.unscale_mut(eig[d].sqrt());
+        }
+        ind_partial.push(partial);
+        group_contrib.set_row(g, &contrib.rows(start, block.ncols()).row_sum());
+        start += block.ncols();
+    }
+    let group_coord = DMatrix::from_fn(blocks.len(), ncp, |g, d| group_contrib[(g, d)] / 100.0 * eig[d]);
+    let group_cos2 = DMatrix::from_fn(blocks.len(), ncp, |g, d| group_coord[(g, d)].powi(2) / group_dist2[g]);
+
+    let var_coord = DMatrix::from_fn(var_cols.len(), ncp, |j, d| right[(var_cols[j], d)] / f64::sqrt(var_weight[j]));
+    let var_cor = DMatrix::from_fn(var_cols.len(), ncp, |j, d| var_coord[(j, d)] / var_sd[j]);
+
+    // A category's squared distance to the centre, over all the dimensions.
+    let dist2 = |members: &[usize]| {
+        let m = members.len() as f64;
+        nf * y.column_iter().map(|col| (members.iter().map(|&i| col[i]).sum::<f64>() / m).powi(2)).sum::<f64>()
+    };
+    let (cat_coord, cat_cos2, cat_v_test) = if quali_columns.is_empty() {
+        (DMatrix::zeros(0, ncp), DMatrix::zeros(0, ncp), DMatrix::zeros(0, ncp))
+    } else {
+        let cat = quali_sup(&DMatrix::from_columns(&quali_columns), &ind_coord, &eig, false, dist2)?;
+        (cat.coord, cat.cos2, cat.v_test)
+    };
+
+    let quanti_sup = sup
+        .quanti
+        .map(|x| {
+            let (cor, _) = sup_correlations(x, &ind_coord, &eig)?;
+            Ok::<_, String>(QuantiSup { coord: cor.clone(), cos2: cor.map(|r| r * r), cor })
+        })
+        .transpose()?;
+    let quali_sup = sup.quali.map(|q| quali_sup(q, &ind_coord, &eig, false, dist2)).transpose()?;
+
+    Ok(Mfa {
+        eig,
+        ind_coord,
+        ind_contrib,
+        ind_cos2,
+        ind_partial,
+        group_coord,
+        group_contrib,
+        group_cos2,
+        variables,
+        var_contrib: contrib.select_rows(&var_cols),
+        var_cos2: var_cor.map(|r| r * r),
+        var_coord,
+        var_cor,
+        categories,
+        cat_coord,
+        cat_contrib: contrib.select_rows(&cat_cols),
+        cat_cos2,
+        cat_v_test,
+        quanti_sup,
+        quali_sup,
+    })
+}
+
 /// Each variable's categories, sorted; `Err(variable)` when one has a single category.
 fn categories_of(codes: &DMatrix<usize>) -> Result<Vec<(usize, usize)>, usize> {
     let mut categories = Vec::new();
@@ -445,6 +642,31 @@ fn quali_sup(
     Ok(QualiSup { categories, coord, cos2, v_test, eta2 })
 }
 
+/// Singular value decomposition `s = u·√eig·vᵀ`: every eigenvalue, largest first,
+/// then the first `ncp` columns of `u·√eig` (rows of `s`) and `v·√eig` (its columns).
+///
+/// nalgebra's SVD gives singular vectors accurate to only ~1e-7 here, while the
+/// symmetric eigendecomposition of the small Gram matrix is accurate to ~1e-16.
+fn axes(s: &DMatrix<f64>, ncp: usize) -> (DVector<f64>, DMatrix<f64>, DMatrix<f64>) {
+    let scale = |mut m: DMatrix<f64>, eig: &DVector<f64>| {
+        for (d, mut col) in m.column_iter_mut().enumerate() {
+            col.scale_mut(eig[d].max(0.0).sqrt());
+        }
+        m
+    };
+    if s.nrows() >= s.ncols() {
+        let (eig, v) = gram_axes(s, ncp);
+        let left = s * &v;
+        let right = scale(v, &eig);
+        (eig, left, right)
+    } else {
+        let (eig, u) = gram_axes(&s.transpose(), ncp);
+        let right = s.transpose() * &u;
+        let left = scale(u, &eig);
+        (eig, left, right)
+    }
+}
+
 /// Eigenvalues of `sᵀs` (largest first, all of them) and its first `ncp` eigenvectors.
 fn gram_axes(s: &DMatrix<f64>, ncp: usize) -> (DVector<f64>, DMatrix<f64>) {
     let e = SymmetricEigen::new(s.transpose() * s);
@@ -457,7 +679,7 @@ fn gram_axes(s: &DMatrix<f64>, ncp: usize) -> (DVector<f64>, DMatrix<f64>) {
 
 #[cfg(feature = "python")]
 mod python {
-    use crate::{QualiSup, QuantiSup, SupProjection, Supplementary};
+    use crate::{Group, QualiSup, QuantiSup, SupProjection, Supplementary};
     use nalgebra::DMatrix;
     use numpy::ndarray::Array2;
     use numpy::{AllowTypeChange, PyArray1, PyArrayLike2, ToPyArray};
@@ -650,11 +872,84 @@ mod python {
         Ok(out)
     }
 
+    /// Multiple factor analysis of variables arranged in groups.
+    ///
+    /// `groups` is a sequence of tables with the same rows. `types` gives each
+    /// group's type, as in FactoMineR: "s" for standardised numeric variables (the
+    /// default for every group), "c" for centred ones, "n" for qualitative
+    /// variables (rows of values read with `str()`).
+    ///
+    /// Returns a dict: eig, ind_coord, ind_contrib, ind_cos2, ind_partial (one array
+    /// per group), group_coord, group_contrib, group_cos2; variables (a list of
+    /// `(group, column)`) with var_coord, var_cor, var_contrib, var_cos2; categories
+    /// (a list of `(group, column, level)`) with cat_coord, cat_contrib, cat_cos2,
+    /// cat_v_test. `quanti_sup` and `quali_sup` work as in `pca`.
+    #[pyfunction]
+    #[pyo3(signature = (groups, types = None, ncp = 5, quanti_sup = None, quali_sup = None))]
+    fn mfa<'py>(
+        py: Python<'py>,
+        groups: Vec<Bound<'py, PyAny>>,
+        types: Option<Vec<String>>,
+        ncp: usize,
+        quanti_sup: Option<PyArrayLike2<'py, f64, AllowTypeChange>>,
+        quali_sup: Option<Rows<'py>>,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let types = types.unwrap_or_else(|| vec!["s".into(); groups.len()]);
+        if types.len() != groups.len() {
+            return Err(PyValueError::new_err(format!("{} groups but {} types", groups.len(), types.len())));
+        }
+        let mut levels = Vec::with_capacity(groups.len()); // of each group's variables; empty when numeric
+        let mut tables = Vec::with_capacity(groups.len());
+        for (g, (group, kind)) in groups.iter().zip(&types).enumerate() {
+            match kind.as_str() {
+                "s" | "c" => {
+                    let data = to_matrix(&group.extract::<PyArrayLike2<'_, f64, AllowTypeChange>>()?);
+                    tables.push(Group::Quanti { data, scale: kind == "s" });
+                    levels.push(Vec::new());
+                }
+                "n" => {
+                    let (codes, l) = encode(&group.extract()?)?;
+                    tables.push(Group::Quali(codes));
+                    levels.push(l);
+                }
+                _ => return Err(PyValueError::new_err(format!("group {g}: type must be \"s\", \"c\" or \"n\", got \"{kind}\""))),
+            }
+        }
+        let quanti = quanti_sup.as_ref().map(to_matrix);
+        let quali = quali_sup.as_ref().map(encode).transpose()?;
+        let sup = Supplementary { quanti: quanti.as_ref(), quali: quali.as_ref().map(|(c, _)| c) };
+        let res = crate::mfa_with(&tables, ncp, sup).map_err(PyValueError::new_err)?;
+        let out = to_dict(py, &res.eig, &[
+            ("ind_coord", &res.ind_coord),
+            ("ind_contrib", &res.ind_contrib),
+            ("ind_cos2", &res.ind_cos2),
+            ("group_coord", &res.group_coord),
+            ("group_contrib", &res.group_contrib),
+            ("group_cos2", &res.group_cos2),
+            ("var_coord", &res.var_coord),
+            ("var_cor", &res.var_cor),
+            ("var_contrib", &res.var_contrib),
+            ("var_cos2", &res.var_cos2),
+            ("cat_coord", &res.cat_coord),
+            ("cat_contrib", &res.cat_contrib),
+            ("cat_cos2", &res.cat_cos2),
+            ("cat_v_test", &res.cat_v_test),
+        ])?;
+        out.set_item("ind_partial", res.ind_partial.iter().map(|m| to_numpy(py, m)).collect::<Vec<_>>())?;
+        out.set_item("variables", &res.variables)?;
+        let categories: Vec<(usize, usize, &str)> =
+            res.categories.iter().map(|&(g, v, c)| (g, v, levels[g][v][c].as_str())).collect();
+        out.set_item("categories", categories)?;
+        add_sup(py, &out, &res.quanti_sup, &res.quali_sup, quali.as_ref().map(|(_, l)| l))?;
+        Ok(out)
+    }
+
     #[pymodule]
     fn facto_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
         m.add_function(wrap_pyfunction!(ca, m)?)?;
         m.add_function(wrap_pyfunction!(pca, m)?)?;
         m.add_function(wrap_pyfunction!(mca, m)?)?;
+        m.add_function(wrap_pyfunction!(mfa, m)?)?;
         m.add("__version__", env!("CARGO_PKG_VERSION"))?;
         Ok(())
     }
@@ -662,7 +957,7 @@ mod python {
 
 #[cfg(feature = "wasm")]
 mod wasm {
-    use crate::{QualiSup, QuantiSup, SupProjection, Supplementary};
+    use crate::{Group, QualiSup, QuantiSup, SupProjection, Supplementary};
     use nalgebra::DMatrix;
     use wasm_bindgen::prelude::*;
 
@@ -852,5 +1147,83 @@ mod wasm {
         let quali = optional(quali, n_rows, n_quali)?.map(|m| m.map(|c| c as usize));
         let sup = Supplementary { quanti: quanti.as_ref(), quali: quali.as_ref() };
         crate::mca_with(&m, ncp, sup).map(McaResult)
+    }
+
+    /// Result of [`mfa`]; matrices come back row-major, `ncp` values per row.
+    #[wasm_bindgen]
+    pub struct MfaResult(crate::Mfa);
+
+    #[wasm_bindgen]
+    impl MfaResult {
+        #[wasm_bindgen(getter)]
+        pub fn ncp(&self) -> usize { self.0.ind_coord.ncols() }
+        #[wasm_bindgen(getter)]
+        pub fn eig(&self) -> Vec<f64> { self.0.eig.as_slice().to_vec() }
+        #[wasm_bindgen(getter, js_name = indCoord)]
+        pub fn ind_coord(&self) -> Vec<f64> { flat(&self.0.ind_coord) }
+        #[wasm_bindgen(getter, js_name = indContrib)]
+        pub fn ind_contrib(&self) -> Vec<f64> { flat(&self.0.ind_contrib) }
+        #[wasm_bindgen(getter, js_name = indCos2)]
+        pub fn ind_cos2(&self) -> Vec<f64> { flat(&self.0.ind_cos2) }
+        /// One individuals' matrix per group, one after the other.
+        #[wasm_bindgen(getter, js_name = indPartial)]
+        pub fn ind_partial(&self) -> Vec<f64> { self.0.ind_partial.iter().flat_map(flat).collect() }
+        #[wasm_bindgen(getter, js_name = groupCoord)]
+        pub fn group_coord(&self) -> Vec<f64> { flat(&self.0.group_coord) }
+        #[wasm_bindgen(getter, js_name = groupContrib)]
+        pub fn group_contrib(&self) -> Vec<f64> { flat(&self.0.group_contrib) }
+        #[wasm_bindgen(getter, js_name = groupCos2)]
+        pub fn group_cos2(&self) -> Vec<f64> { flat(&self.0.group_cos2) }
+        #[wasm_bindgen(getter, js_name = varCoord)]
+        pub fn var_coord(&self) -> Vec<f64> { flat(&self.0.var_coord) }
+        #[wasm_bindgen(getter, js_name = varCor)]
+        pub fn var_cor(&self) -> Vec<f64> { flat(&self.0.var_cor) }
+        #[wasm_bindgen(getter, js_name = varContrib)]
+        pub fn var_contrib(&self) -> Vec<f64> { flat(&self.0.var_contrib) }
+        #[wasm_bindgen(getter, js_name = varCos2)]
+        pub fn var_cos2(&self) -> Vec<f64> { flat(&self.0.var_cos2) }
+        /// `[group, column, code, …]`, three values per category row.
+        #[wasm_bindgen(getter)]
+        pub fn categories(&self) -> Vec<u32> {
+            self.0.categories.iter().flat_map(|&(g, v, c)| [g as u32, v as u32, c as u32]).collect()
+        }
+        #[wasm_bindgen(getter, js_name = catCoord)]
+        pub fn cat_coord(&self) -> Vec<f64> { flat(&self.0.cat_coord) }
+        #[wasm_bindgen(getter, js_name = catContrib)]
+        pub fn cat_contrib(&self) -> Vec<f64> { flat(&self.0.cat_contrib) }
+        #[wasm_bindgen(getter, js_name = catCos2)]
+        pub fn cat_cos2(&self) -> Vec<f64> { flat(&self.0.cat_cos2) }
+        #[wasm_bindgen(getter, js_name = catVTest)]
+        pub fn cat_v_test(&self) -> Vec<f64> { flat(&self.0.cat_v_test) }
+    }
+    sup_getters!(MfaResult);
+
+    /// Multiple factor analysis of a row-major table of `n_rows` rows whose columns
+    /// are arranged by group: `sizes` gives each group's number of columns, and
+    /// `quali` is 1 for a group of category codes, 0 for a numeric one.
+    /// Supplementary variables as in [`pca`].
+    #[wasm_bindgen]
+    #[allow(clippy::too_many_arguments)]
+    pub fn mfa(
+        data: &[f64], n_rows: usize, sizes: &[u32], quali: &[u8], scale: bool, ncp: usize,
+        quanti_sup: &[f64], n_quanti: usize, quali_sup: &[u32], n_quali: usize,
+    ) -> Result<MfaResult, String> {
+        if quali.len() != sizes.len() {
+            return Err(format!("{} groups but {} types", sizes.len(), quali.len()));
+        }
+        let table = from_rows(data, n_rows, sizes.iter().sum::<u32>() as usize)?;
+        let mut start = 0;
+        let groups: Vec<Group> = sizes
+            .iter()
+            .zip(quali)
+            .map(|(&size, &is_quali)| {
+                let block = table.columns(start, size as usize);
+                start += size as usize;
+                if is_quali == 1 { Group::Quali(block.map(|x| x as usize)) } else { Group::Quanti { data: block.into_owned(), scale } }
+            })
+            .collect();
+        let quanti = optional(quanti_sup, n_rows, n_quanti)?;
+        let codes = optional(quali_sup, n_rows, n_quali)?.map(|m| m.map(|c| c as usize));
+        crate::mfa_with(&groups, ncp, Supplementary { quanti: quanti.as_ref(), quali: codes.as_ref() }).map(MfaResult)
     }
 }

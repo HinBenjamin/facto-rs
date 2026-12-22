@@ -140,6 +140,9 @@
   .opts { display: grid; gap: 10px; margin-top: 12px; }
   .opts label { font-size: 13.5px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .opts select { max-width: 190px; }
+  .opts .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+  .opts input[type=text] { flex: 1; min-width: 0; font: inherit; color: var(--ink, inherit); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; }
+  .opts input[type=text]:focus-visible { outline: 2px solid var(--row); outline-offset: 1px; }
   label.check { justify-content: start; color: var(--ink); cursor: pointer; }
   #example { padding: 8px 10px; border-radius: 10px; }
   .vars-hint { margin: -6px 0 12px; }
@@ -158,7 +161,7 @@
   svg .arrow.sup { stroke: var(--sup); stroke-dasharray: 5 4; }
   svg .arrow-head.sup { fill: var(--sup); }
   svg .key { fill: var(--muted); font-size: 12px; }
-  body:not(.pca) .only-pca, body:not(.ca) .only-ca, body.pca .no-pca, body.ca .no-ca, [hidden] { display: none !important; }
+  body:not(.pca):not(.mfa) .has-scale, body:not(.ca) .only-ca, body:not(.mfa) .only-mfa, body.pca .no-pca, body.ca .no-ca, [hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -192,6 +195,7 @@
             <option value="decathlon" data-i18n="exDecathlon"></option>
             <option value="poison" data-i18n="exPoison"></option>
             <option value="children" data-i18n="exChildren"></option>
+            <option value="wine" data-i18n="exWine"></option>
           </select>
         </div>
         <div class="error" id="error" role="alert"></div>
@@ -200,11 +204,15 @@
       <section class="card" aria-labelledby="method-title">
         <h2 id="method-title" data-i18n="analysis"></h2>
         <div class="seg" role="group" aria-labelledby="method-title">
-          <button type="button" data-method="pca" data-i18n="pca"></button><button type="button" data-method="ca" data-i18n="ca"></button><button type="button" data-method="mca" data-i18n="mca"></button>
+          <button type="button" data-method="pca" data-i18n="pca"></button><button type="button" data-method="ca" data-i18n="ca"></button><button type="button" data-method="mca" data-i18n="mca"></button><button type="button" data-method="mfa" data-i18n="mfa"></button>
         </div>
         <p class="hint" id="method-hint"></p>
-        <div id="pca-opts" class="opts only-pca">
+        <div id="pca-opts" class="opts has-scale">
           <label class="check"><input type="checkbox" id="scale" checked> <span data-i18n="scale"></span></label>
+        </div>
+        <div class="opts only-mfa">
+          <span class="hint" data-i18n="groupNames" style="margin:0"></span>
+          <div id="group-names" class="opts" style="margin:0"></div>
         </div>
         <div id="ca-opts" class="opts only-ca">
           <label><span data-i18n="caSource"></span>
@@ -251,6 +259,7 @@
           <label><span data-i18n="vertical"></span> <select id="dimy"></select></label>
           <label class="toggle rows no-pca"><input type="checkbox" id="show-a" checked><span class="dot"></span><span id="toggle-a"></span></label>
           <label class="toggle cols no-pca"><input type="checkbox" id="show-b" checked><span class="dot"></span><span id="toggle-b"></span></label>
+          <label class="toggle only-mfa"><input type="checkbox" id="show-partial"><span data-i18n="partial"></span></label>
           <label class="no-ca"><span data-i18n="colourBy"></span> <select id="colour"></select></label>
           <span class="exports push"><button id="export-svg">SVG</button><button id="export-png">PNG</button></span>
         </div>
@@ -267,9 +276,21 @@
           <span class="hint" data-i18n="circleHint" style="margin:0"></span>
           <span class="exports push"><button id="export-circle-svg">SVG</button><button id="export-circle-png">PNG</button></span>
         </div>
-        <div class="plot circle-plot">
-          <svg id="circle" viewBox="0 0 560 560" role="img" aria-labelledby="circle-title"></svg>
+        <div class="plot">
+          <svg id="circle" viewBox="0 0 760 560" role="img" aria-labelledby="circle-title"></svg>
           <div class="tip" id="circle-tip"></div>
+        </div>
+      </section>
+
+      <section class="card" id="groups-card" aria-labelledby="groups-title" hidden>
+        <h2 id="groups-title" data-i18n="groups"></h2>
+        <div class="toolbar">
+          <span class="hint" data-i18n="groupsHint" style="margin:0"></span>
+          <span class="exports push"><button id="export-groups-svg">SVG</button><button id="export-groups-png">PNG</button></span>
+        </div>
+        <div class="plot circle-plot">
+          <svg id="groups" viewBox="0 0 560 560" role="img" aria-labelledby="groups-title"></svg>
+          <div class="tip" id="groups-tip"></div>
         </div>
       </section>
 
@@ -279,6 +300,7 @@
           <div class="tabs" role="tablist">
             <button role="tab" id="tab-a" aria-selected="true"></button>
             <button role="tab" id="tab-b" aria-selected="false"></button>
+            <button role="tab" id="tab-g" aria-selected="false" data-i18n="groups" hidden></button>
           </div>
           <span class="exports push"><button id="export-results" data-i18n="exportResults"></button></span>
         </div>

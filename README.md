@@ -11,11 +11,12 @@ re-implementing the methods.
 
 ## Try it in your browser
 
-**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** is a small statistics studio running facto-rs compiled to WebAssembly (150 KB).
+**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** is a small statistics studio running facto-rs compiled to WebAssembly (190 KB).
 Import a CSV with numeric and qualitative columns, see a summary of every
 variable, then run a PCA (individuals map coloured by a group, correlation
 circle), a correspondence analysis (of a table of counts, or crossing two
-qualitative variables) or an MCA of questionnaire answers. Export the plots (SVG, PNG) and the results (CSV). In
+qualitative variables), an MCA of questionnaire answers or an MFA of variables
+arranged in groups. Export the plots (SVG, PNG) and the results (CSV). In
 English or French. Your data never leaves the page.
 
 ![facto-rs studio](https://raw.githubusercontent.com/HinBenjamin/facto-rs/main/web/screenshot.jpg)
@@ -55,9 +56,9 @@ on `fit` + coordinates + cos², so it does less work. FactoMineR is timed with
 |---|---|
 | CA — correspondence analysis | ✅ |
 | PCA — principal component analysis, standardised or not | ✅ |
-| Supplementary elements: rows and columns (CA), numeric and qualitative variables (PCA, MCA) | ✅ |
+| Supplementary elements: rows and columns (CA), numeric and qualitative variables (PCA, MCA, MFA) | ✅ |
 | MCA — multiple correspondence analysis, with test values and η² | ✅ |
-| MFA — multiple factor analysis | planned |
+| MFA — multiple factor analysis of numeric and qualitative groups, with partial points | ✅ |
 
 ## Python
 
@@ -79,6 +80,12 @@ res = facto_rs.mca(df.values, ncp=5)   # rows of answers; each value is read wit
 res["categories"]    # (variable index, level) of each row of var_coord, var_contrib, var_cos2, var_v_test
 res["eta2"]          # correlation ratio of each variable with each dimension
 
+# Tables with the same rows; types as in FactoMineR: "s" standardised, "c" centred, "n" qualitative.
+res = facto_rs.mfa([smell, taste, origin], types=["s", "s", "n"], ncp=5)
+res["group_coord"]   # also group_contrib, group_cos2, ind_partial (one array per group), ind_coord, …
+res["variables"]     # (group, column) of each row of var_coord, var_cor, var_contrib, var_cos2
+res["categories"]    # (group, column, level) of each row of cat_coord, cat_contrib, cat_cos2, cat_v_test
+
 # Supplementary elements are placed on the axes without shaping them, as in FactoMineR.
 res = facto_rs.pca(data, quanti_sup=other_numbers, quali_sup=df[["Competition"]].values)
 res["quanti_sup_cor"]   # also quanti_sup_coord, _cos2; quali_sup_categories, _coord, _cos2, _v_test, _eta2
@@ -91,7 +98,7 @@ res = facto_rs.ca(table, row_sup=more_rows, col_sup=more_columns)   # adds row_s
 use facto_rs::ca;
 use nalgebra::DMatrix;
 
-let table = DMatrix::from_row_slice(2, 3, &[10.0, 20.0, 30.0, 30.0, 20.0, 10.0]);
+let table = DMatrix::from_row_slice(3, 3, &[10.0, 20.0, 30.0, 30.0, 25.0, 10.0, 15.0, 40.0, 20.0]);
 let res = ca(&table, 5)?;
 println!("{}", res.row_coord);
 
@@ -102,7 +109,12 @@ let answers = DMatrix::from_row_slice(3, 2, &[0, 1, 1, 1, 0, 0]);   // category 
 let res = facto_rs::mca(&answers, 5)?;
 println!("{:?} {}", res.categories, res.var_v_test);
 
-// Supplementary elements: facto_rs::ca_with, pca_with and mca_with.
+use facto_rs::Group;
+let groups = [Group::Quanti { data: table.clone(), scale: true }, Group::Quali(answers)];
+let res = facto_rs::mfa(&groups, 5)?;
+println!("{} {}", res.group_coord, res.ind_partial[0]);
+
+// Supplementary elements: facto_rs::ca_with, pca_with, mca_with and mfa_with.
 let sup = facto_rs::Supplementary { quanti: Some(&other_numbers), quali: None };
 let res = facto_rs::pca_with(&table, true, 5, sup)?;
 println!("{}", res.quanti_sup.unwrap().cor);
@@ -114,7 +126,9 @@ The tests compare every output of `CA()` (eigenvalues, coordinates,
 contributions, cos²) on FactoMineR's `children` data, and every output of
 `PCA()` on its `decathlon` data (standardised, unstandardised, and with fewer
 rows than columns), and every output of `MCA()` (with test values and η²) on
-its `poison` data, to 1e-8. As with any
+its `poison` data, to 1e-8. For `MFA()` (`wine` and `poison` data) they compare
+the eigenvalues, individuals, partial points, groups, variables and categories;
+the RV and Lg coefficients, partial axes and within inertias are not computed. As with any
 SVD-based method, the sign of a dimension is arbitrary and may be flipped
 compared to FactoMineR.
 

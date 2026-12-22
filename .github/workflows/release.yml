@@ -38,7 +38,7 @@ jobs:
           manylinux: ${{ matrix.manylinux }}
       - name: Test the wheel
         run: |
-          pip install --find-links dist facto-rs pytest
+          pip install --find-links dist facto-rust pytest
           pytest tests/test_python.py
       - uses: actions/upload-artifact@v6
         with:

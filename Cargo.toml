@@ -1,6 +1,6 @@
 [package]
 name = "facto-rs"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 description = "Factor analysis (PCA, CA, MCA) in Rust, validated against FactoMineR, with Python bindings."
 license = "MIT"

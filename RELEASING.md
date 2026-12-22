@@ -10,7 +10,7 @@ n'est stocké dans le dépôt.
 1. Crée un compte sur https://pypi.org/account/register/ et active la 2FA.
 2. Va sur https://pypi.org/manage/account/publishing/, section
    « Add a new pending publisher » (onglet GitHub), et remplis :
-   - PyPI Project Name : `facto-rs`
+   - PyPI Project Name : `facto-rust` (`facto-rs` est refusé, trop proche de `factors`)
    - Owner : `HinBenjamin`
    - Repository name : `facto-rs`
    - Workflow name : `release.yml`

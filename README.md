@@ -51,6 +51,9 @@ their time in the same matrix products and the gap narrows. Reproduce with
 | MCA — multiple correspondence analysis, with test values and η² | ✅ |
 | MFA — multiple factor analysis of numeric and qualitative groups, with partial points and axes, RV and Lg coefficients | ✅ |
 
+**[What the package does](https://github.com/HinBenjamin/facto-rs/blob/main/REFERENCE.md)**: every argument and every result.
+**[How each method is computed](https://github.com/HinBenjamin/facto-rs/blob/main/METHODS.md)**: every formula, step by step, from the data to each result.
+
 ## Python
 
 ```bash

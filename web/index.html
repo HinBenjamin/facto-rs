@@ -172,6 +172,9 @@
   td .mini i { display: block; height: 100%; border-radius: 0 3px 3px 0; }
   .rows-tab td .mini i { background: var(--row); }
   .cols-tab td .mini i { background: var(--col); }
+  #rv > * { margin: 12px 0 0; }
+  #rv h3 { font-size: 15px; font-weight: 600; margin-top: 22px; }
+  #ca-rows { max-height: 220px; overflow-y: auto; gap: 6px; }
   .tag { margin-left: 6px; font-size: 12px; color: var(--sup); font-style: italic; }
   .vars-hint { margin-bottom: 12px; }
   #vars td:first-child, #vars th:first-child { width: 76px; padding-right: 0; }
@@ -259,6 +262,10 @@
             <option value="cross" data-i18n="caCross"></option>
           </select>
         </label>
+        <details id="ca-rows-box">
+          <summary id="ca-rows-title"></summary>
+          <div id="ca-rows" class="opts"></div>
+        </details>
         <div id="ca-cross" class="opts">
           <label><span data-i18n="rows"></span> <select id="ca-row"></select></label>
           <label><span data-i18n="columns"></span> <select id="ca-col"></select></label>
@@ -337,6 +344,18 @@
             <div class="tip" id="groups-tip"></div>
           </div>
         </section>
+
+        <section id="axes-card" aria-labelledby="axes-title" hidden>
+          <h2 id="axes-title" data-i18n="axes"></h2>
+          <div class="toolbar">
+            <span class="hint" data-i18n="axesHint"></span>
+            <span class="exports push"><button id="export-axes-svg">SVG</button><button id="export-axes-png">PNG</button></span>
+          </div>
+          <div class="plot">
+            <svg id="axes" viewBox="0 0 760 560" role="group" aria-labelledby="axes-title"></svg>
+            <div class="tip" id="axes-tip"></div>
+          </div>
+        </section>
       </div>
 
       <section aria-labelledby="details-title">
@@ -350,6 +369,7 @@
           <span class="exports push"><button id="export-results" data-i18n="exportResults"></button></span>
         </div>
         <div class="table-wrap tall" id="details"></div>
+        <div id="rv"></div>
       </section>
     </div>
 

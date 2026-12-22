@@ -110,6 +110,11 @@ def test_mfa_matches_factominer_with_numeric_and_qualitative_groups():
     np.testing.assert_allclose(res["cat_contrib"], ref["cat"]["contrib"], atol=1e-7)
     assert len(res["ind_partial"]) == 4
     np.testing.assert_allclose(np.mean(res["ind_partial"], axis=0), res["ind_coord"], atol=1e-8)
+    assert [list(axis) for axis in res["partial_axes"]] == ref["axes"]
+    for key in ["ind_within", "inertia_ratio", "group_lg", "group_rv", "axis_contrib"]:
+        np.testing.assert_allclose(res[key], ref[key], atol=1e-7)
+    np.testing.assert_allclose(res["axis_cor"] ** 2, np.square(ref["axis_cor"]), atol=1e-8)
+    np.testing.assert_allclose(np.sum(res["ind_partial_within"], axis=0), res["ind_within"], atol=1e-8)
     assert res["variables"] == [(0, 0), (0, 1)]
     assert res["categories"][:2] == [(1, 0, "level 0"), (1, 0, "level 1")]
 

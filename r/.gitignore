@@ -1,0 +1,7 @@
+/src/core
+/src/rust/target
+*.o
+*.so
+*.dll
+*.tar.gz
+*.Rcheck

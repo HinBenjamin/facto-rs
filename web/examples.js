@@ -114,10 +114,11 @@ Casarsa,11.36,6.68,14.92,1.94,53.2,15.39,48.66,4.4,58.62,296.12,28,7404,OlympicG
 10,19,Sick_y,M,Nausea_n,Vomit_y,Abdo_y,Fever_y,Diarrhea_n,Potato_y,Fish_y,Mayo_y,Courg_y,Cheese_y,Icecream_y
 7,14,Sick_y,M,Nausea_n,Vomit_y,Abdo_y,Fever_y,Diarrhea_y,Potato_y,Fish_y,Mayo_y,Courg_y,Cheese_y,Icecream_y`,
   },
-  // `children`: answers to an open question by education level, with the age groups as supplementary columns (as in ?CA).
+  // `children`: answers to an open question by education level, the age groups and the last 4 answers being supplementary (as in ?CA).
   children: {
     method: "ca",
     sup: ["thirty", "fifty", "more_fifty"],
+    supRows: ["comfort", "disagreement", "world", "to_live"],
     csv: `,unqualified,cep,bepc,high_school_diploma,university,thirty,fifty,more_fifty
 money,51,64,32,29,17,59,66,70
 future,53,90,78,75,22,115,117,86
@@ -132,7 +133,11 @@ war,4,7,7,6,2,7,6,13
 housing,8,22,7,10,5,10,27,17
 fear,25,45,38,38,13,48,59,52
 health,18,27,20,19,9,13,29,53
-work,35,61,29,14,12,30,63,58`,
+work,35,61,29,14,12,30,63,58
+comfort,2,4,3,1,4,,,
+disagreement,2,8,2,5,2,,,
+world,1,5,4,6,3,,,
+to_live,3,3,1,3,4,,,`,
   },
   // `wine`: 21 Loire wines rated by tasters; the ratings form 4 groups, origin and overall judgement are
   // supplementary, as in ?MFA.

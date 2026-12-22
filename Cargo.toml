@@ -1,13 +1,13 @@
 [package]
 name = "facto-rs"
-version = "0.3.1"
+version = "0.4.0"
 edition = "2024"
 description = "Factor analysis (PCA, CA, MCA, MFA) in Rust, with Python bindings."
 license = "MIT"
 repository = "https://github.com/HinBenjamin/facto-rs"
 keywords = ["statistics", "correspondence-analysis", "factor-analysis", "multivariate"]
 categories = ["science", "mathematics"]
-exclude = [".claude", ".github", "web", "benches"]
+exclude = [".claude", ".github", "web", "benches", "r", "RELEASING.md"]
 
 [lib]
 name = "facto_rs"

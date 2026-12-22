@@ -1,0 +1,15 @@
+[package]
+name = "factorust"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+extendr-api = "0.9"
+facto-rs = { path = "../core" } # copied by bootstrap.R
+nalgebra = "0.35"
+
+[workspace]

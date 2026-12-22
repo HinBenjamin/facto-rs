@@ -118,14 +118,24 @@ mfa_case <- function(x, group, type, ncp, sup = NULL) {
   ends <- cumsum(group)
   active <- setdiff(seq_along(group), sup)
   # FactoMineR interleaves the groups' partial points: one matrix per group here.
-  partial <- lapply(seq_along(active), function(g) m(res$ind$coord.partiel[seq(g, nrow(res$ind$coord.partiel), by = length(active)), ]))
+  by_group <- function(x) lapply(seq_along(active), function(g) m(x[seq(g, nrow(x), by = length(active)), ]))
+  # Partial axes are named "Dim<d>.<group>"; those of supplementary groups are left out.
+  names <- paste0("Gr", active)
+  axes <- rownames(res$partial.axes$cor)
+  axis_group <- match(sub("^Dim[0-9]+[.]", "", axes), names)
+  kept <- which(!is.na(axis_group))
+  rv <- c(names, "MFA")
   out <- list(
     groups = lapply(active, function(g) {
       v <- x[, (ends[g] - group[g] + 1):ends[g], drop = FALSE]
       list(type = type[g], data = if (type[g] == "n") codes(v) else m(v))
     }),
     eig = unname(res$eig[, 1]),
-    ind_coord = m(res$ind$coord), ind_contrib = m(res$ind$contrib), ind_cos2 = m(res$ind$cos2), ind_partial = partial,
+    ind_coord = m(res$ind$coord), ind_contrib = m(res$ind$contrib), ind_cos2 = m(res$ind$cos2), ind_partial = by_group(res$ind$coord.partiel),
+    ind_within = m(res$ind$within.inertia), ind_partial_within = by_group(res$ind$within.partial.inertia),
+    inertia_ratio = unname(res$inertia.ratio), group_lg = m(res$group$Lg[rv, rv]), group_rv = m(res$group$RV[rv, rv]),
+    axes = cbind(axis_group[kept], as.integer(sub("^Dim([0-9]+)[.].*", "\\1", axes[kept]))) - 1L,
+    axis_cor = m(res$partial.axes$cor[kept, ]), axis_contrib = m(res$partial.axes$contrib[kept, ]),
     group_coord = m(res$group$coord), group_contrib = m(res$group$contrib), group_cos2 = m(res$group$cos2)
   )
   if (!is.null(res[["quanti.var"]])) out$var <- lapply(res[["quanti.var"]][c("coord", "cor", "contrib", "cos2")], m)

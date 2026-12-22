@@ -336,10 +336,28 @@ pub struct Mfa {
     /// Coordinates of the individuals as seen by each group alone (one matrix per
     /// group); `ind_coord` is their mean.
     pub ind_partial: Vec<DMatrix<f64>>,
+    /// How far each group's partial points are from `ind_coord`, as percentages of
+    /// each dimension's within inertia (one matrix per group).
+    pub ind_partial_within: Vec<DMatrix<f64>>,
+    /// The same, summed over the groups: the individuals the groups see most differently.
+    pub ind_within: DMatrix<f64>,
+    /// Between inertia over total inertia of the partial points on each dimension;
+    /// near 1 when the groups agree on it.
+    pub inertia_ratio: DVector<f64>,
     /// Link between each group and each dimension, from 0 to 1.
     pub group_coord: DMatrix<f64>,
     pub group_contrib: DMatrix<f64>,
     pub group_cos2: DMatrix<f64>,
+    /// Lg coefficients between the groups; the last row and column are the whole analysis.
+    pub group_lg: DMatrix<f64>,
+    /// RV coefficients, from 0 to 1, laid out like `group_lg`.
+    pub group_rv: DMatrix<f64>,
+    /// `(group, dimension)` of each partial axis, a dimension of a group's own
+    /// analysis: the rows of the `axis_` matrices.
+    pub partial_axes: Vec<(usize, usize)>,
+    /// Correlations of the partial axes with the dimensions, also their coordinates.
+    pub axis_cor: DMatrix<f64>,
+    pub axis_contrib: DMatrix<f64>,
     /// `(group, column)` of each numeric variable, the rows of the `var_` matrices.
     pub variables: Vec<(usize, usize)>,
     pub var_coord: DMatrix<f64>,
@@ -391,7 +409,9 @@ pub fn mfa_with(groups: &[Group], ncp: usize, sup: Supplementary) -> Result<Mfa,
     let mut cat_cols = Vec::new(); // ...and categories
     let mut quali_columns = Vec::new(); // the qualitative variables, side by side
     let mut blocks = Vec::with_capacity(groups.len());
-    let mut group_dist2 = Vec::with_capacity(groups.len());
+    let mut partial_axes = Vec::new();
+    let mut axis_weight = Vec::new(); // eigenvalue in the group's analysis, over its first one
+    let mut axis_scores = Vec::new(); // unit columns, one per partial axis
     let (mut width, mut n_quali) = (0, 0);
     for (g, group) in groups.iter().enumerate() {
         let (rows, cols) = shape(group);
@@ -438,10 +458,14 @@ pub fn mfa_with(groups: &[Group], ncp: usize, sup: Supplementary) -> Result<Mfa,
                 z
             }
         };
-        let own = axes(&block, 0).0;
+        let (own, scores, _) = axes(&block, ncp.min(n - 1).min(block.ncols()));
+        // Past the group's rank, eigenvalues are rounding errors and their axes mean nothing.
+        for (d, col) in scores.column_iter().enumerate().take_while(|&(d, _)| own[d] > 1e-12 * own[0]) {
+            partial_axes.push((g, d));
+            axis_weight.push(own[d] / own[0]);
+            axis_scores.push(col.normalize());
+        }
         block.unscale_mut(own[0].sqrt());
-        // Squared norm of the group's (weighted) matrix of scalar products.
-        group_dist2.push(own.norm_squared() / own[0].powi(2));
         if let Group::Quanti { .. } = group {
             var_weight.extend(std::iter::repeat_n(own[0].recip(), cols));
         }
@@ -459,7 +483,25 @@ pub fn mfa_with(groups: &[Group], ncp: usize, sup: Supplementary) -> Result<Mfa,
     let ncp = ncp.min(k);
     let (eig, left, right) = axes(&y, ncp);
     let eig = eig.rows(0, k).into_owned();
+    let axis_cor = DMatrix::from_fn(axis_scores.len(), ncp, |a, d| axis_scores[a].dot(&left.column(d)) / eig[d].sqrt());
+    let axis_contrib = DMatrix::from_fn(axis_scores.len(), ncp, |a, d| 100.0 * axis_weight[a] * axis_cor[(a, d)].powi(2) / eig[d]);
     let ind_coord = left * nf.sqrt();
+
+    // Lg: scalar products of the groups' (weighted) matrices of scalar products. The whole
+    // analysis sums those matrices, in units of its own first eigenvalue.
+    let last = blocks.len();
+    let mut group_lg = DMatrix::zeros(last + 1, last + 1);
+    for g in 0..last {
+        for h in 0..=g {
+            let lg = blocks[g].tr_mul(&blocks[h]).norm_squared();
+            (group_lg[(g, h)], group_lg[(h, g)]) = (lg, lg);
+        }
+    }
+    for g in 0..=last {
+        let lg = group_lg.view((0, g), (last, 1)).sum() / eig[0];
+        (group_lg[(g, last)], group_lg[(last, g)]) = (lg, lg);
+    }
+    let group_rv = DMatrix::from_fn(last + 1, last + 1, |g, h| group_lg[(g, h)] / f64::sqrt(group_lg[(g, g)] * group_lg[(h, h)]));
 
     let ind_dist2: Vec<f64> = (0..n).map(|i| nf * y.row(i).norm_squared()).collect();
     let ind_contrib = DMatrix::from_fn(n, ncp, |i, d| 100.0 * ind_coord[(i, d)].powi(2) / (nf * eig[d]));
@@ -467,6 +509,7 @@ pub fn mfa_with(groups: &[Group], ncp: usize, sup: Supplementary) -> Result<Mfa,
 
     let contrib = DMatrix::from_fn(width, ncp, |j, d| 100.0 * right[(j, d)].powi(2) / eig[d]);
     let mut ind_partial = Vec::with_capacity(blocks.len());
+    let mut ind_partial_within = Vec::with_capacity(blocks.len());
     let mut group_contrib = DMatrix::zeros(blocks.len(), ncp);
     let mut start = 0;
     for (g, block) in blocks.iter().enumerate() {
@@ -474,12 +517,28 @@ pub fn mfa_with(groups: &[Group], ncp: usize, sup: Supplementary) -> Result<Mfa,
         for (d, mut col) in partial.column_iter_mut().enumerate() {
             col.unscale_mut(eig[d].sqrt());
         }
+        ind_partial_within.push((&partial - &ind_coord).map(|x| x * x));
         ind_partial.push(partial);
         group_contrib.set_row(g, &contrib.rows(start, block.ncols()).row_sum());
         start += block.ncols();
     }
+    let mut ind_within: DMatrix<f64> = ind_partial_within.iter().sum();
+    let within = ind_within.row_sum();
+    // Total inertia of the partial points = between (that of their means) + within.
+    let inertia_ratio = DVector::from_fn(ncp, |d, _| {
+        let between = blocks.len() as f64 * nf * eig[d];
+        between / (between + within[d])
+    });
+    for m in ind_partial_within.iter_mut().chain([&mut ind_within]) {
+        for (d, mut col) in m.column_iter_mut().enumerate() {
+            // Identical groups have no within inertia: their shares are 0, not NaN.
+            if within[d] > 0.0 {
+                col.scale_mut(100.0 / within[d]);
+            }
+        }
+    }
     let group_coord = DMatrix::from_fn(blocks.len(), ncp, |g, d| group_contrib[(g, d)] / 100.0 * eig[d]);
-    let group_cos2 = DMatrix::from_fn(blocks.len(), ncp, |g, d| group_coord[(g, d)].powi(2) / group_dist2[g]);
+    let group_cos2 = DMatrix::from_fn(blocks.len(), ncp, |g, d| group_coord[(g, d)].powi(2) / group_lg[(g, g)]);
 
     let var_coord = DMatrix::from_fn(var_cols.len(), ncp, |j, d| right[(var_cols[j], d)] / f64::sqrt(var_weight[j]));
     let var_cor = DMatrix::from_fn(var_cols.len(), ncp, |j, d| var_coord[(j, d)] / var_sd[j]);
@@ -511,9 +570,17 @@ pub fn mfa_with(groups: &[Group], ncp: usize, sup: Supplementary) -> Result<Mfa,
         ind_contrib,
         ind_cos2,
         ind_partial,
+        ind_partial_within,
+        ind_within,
+        inertia_ratio,
         group_coord,
         group_contrib,
         group_cos2,
+        group_lg,
+        group_rv,
+        partial_axes,
+        axis_cor,
+        axis_contrib,
         variables,
         var_contrib: contrib.select_rows(&var_cols),
         var_cos2: var_cor.map(|r| r * r),
@@ -883,7 +950,12 @@ mod python {
     /// per group), group_coord, group_contrib, group_cos2; variables (a list of
     /// `(group, column)`) with var_coord, var_cor, var_contrib, var_cos2; categories
     /// (a list of `(group, column, level)`) with cat_coord, cat_contrib, cat_cos2,
-    /// cat_v_test. `quanti_sup` and `quali_sup` work as in `pca`.
+    /// cat_v_test; partial_axes (a list of `(group, dimension)` of the groups' own
+    /// analyses) with axis_cor, axis_contrib. group_rv and group_lg compare the groups,
+    /// their last row and column being the whole analysis. ind_within and
+    /// ind_partial_within (one array per group) give each individual's percentage of the
+    /// within inertia, inertia_ratio the between over total inertia of each dimension.
+    /// `quanti_sup` and `quali_sup` work as in `pca`.
     #[pyfunction]
     #[pyo3(signature = (groups, types = None, ncp = 5, quanti_sup = None, quali_sup = None))]
     fn mfa<'py>(
@@ -934,8 +1006,17 @@ mod python {
             ("cat_contrib", &res.cat_contrib),
             ("cat_cos2", &res.cat_cos2),
             ("cat_v_test", &res.cat_v_test),
+            ("ind_within", &res.ind_within),
+            ("group_lg", &res.group_lg),
+            ("group_rv", &res.group_rv),
+            ("axis_cor", &res.axis_cor),
+            ("axis_contrib", &res.axis_contrib),
         ])?;
-        out.set_item("ind_partial", res.ind_partial.iter().map(|m| to_numpy(py, m)).collect::<Vec<_>>())?;
+        for (key, per_group) in [("ind_partial", &res.ind_partial), ("ind_partial_within", &res.ind_partial_within)] {
+            out.set_item(key, per_group.iter().map(|m| to_numpy(py, m)).collect::<Vec<_>>())?;
+        }
+        out.set_item("inertia_ratio", numpy::PyArray1::from_slice(py, res.inertia_ratio.as_slice()))?;
+        out.set_item("partial_axes", &res.partial_axes)?;
         out.set_item("variables", &res.variables)?;
         let categories: Vec<(usize, usize, &str)> =
             res.categories.iter().map(|&(g, v, c)| (g, v, levels[g][v][c].as_str())).collect();
@@ -1168,6 +1249,22 @@ mod wasm {
         /// One individuals' matrix per group, one after the other.
         #[wasm_bindgen(getter, js_name = indPartial)]
         pub fn ind_partial(&self) -> Vec<f64> { self.0.ind_partial.iter().flat_map(flat).collect() }
+        #[wasm_bindgen(getter, js_name = indWithin)]
+        pub fn ind_within(&self) -> Vec<f64> { flat(&self.0.ind_within) }
+        #[wasm_bindgen(getter, js_name = inertiaRatio)]
+        pub fn inertia_ratio(&self) -> Vec<f64> { self.0.inertia_ratio.as_slice().to_vec() }
+        /// Square, the last row and column being the whole analysis.
+        #[wasm_bindgen(getter, js_name = groupLg)]
+        pub fn group_lg(&self) -> Vec<f64> { flat(&self.0.group_lg) }
+        #[wasm_bindgen(getter, js_name = groupRv)]
+        pub fn group_rv(&self) -> Vec<f64> { flat(&self.0.group_rv) }
+        /// `[group, dimension, group, dimension, …]`, one pair per partial axis.
+        #[wasm_bindgen(getter, js_name = partialAxes)]
+        pub fn partial_axes(&self) -> Vec<u32> { self.0.partial_axes.iter().flat_map(|&(g, d)| [g as u32, d as u32]).collect() }
+        #[wasm_bindgen(getter, js_name = axisCor)]
+        pub fn axis_cor(&self) -> Vec<f64> { flat(&self.0.axis_cor) }
+        #[wasm_bindgen(getter, js_name = axisContrib)]
+        pub fn axis_contrib(&self) -> Vec<f64> { flat(&self.0.axis_contrib) }
         #[wasm_bindgen(getter, js_name = groupCoord)]
         pub fn group_coord(&self) -> Vec<f64> { flat(&self.0.group_coord) }
         #[wasm_bindgen(getter, js_name = groupContrib)]

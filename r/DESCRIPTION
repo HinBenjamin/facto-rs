@@ -1,0 +1,19 @@
+Package: factorust
+Title: Factor Analysis in Rust: PCA, CA, MCA and MFA
+Version: 0.4.0
+Authors@R: person("Benjamin", "Hin", role = c("aut", "cre"), email = "HinBenjamin@users.noreply.github.com")
+Description: Principal component analysis, correspondence analysis, multiple
+    correspondence analysis and multiple factor analysis, with supplementary
+    elements, computed by the 'facto-rs' Rust library.
+License: MIT + file LICENSE
+URL: https://github.com/HinBenjamin/facto-rs
+BugReports: https://github.com/HinBenjamin/facto-rs/issues
+Encoding: UTF-8
+Depends: R (>= 4.2)
+Suggests: FactoMineR, testthat (>= 3.0.0)
+SystemRequirements: Cargo (Rust's package manager), rustc
+Config/build/bootstrap: TRUE
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+Imports: stats
+Config/roxygen2/version: 8.1.0

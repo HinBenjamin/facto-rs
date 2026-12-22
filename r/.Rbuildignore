@@ -1,0 +1,5 @@
+^bootstrap\.R$
+^src/rust/target$
+^src/\.cargo$
+^.*\.o$
+^.*\.so$

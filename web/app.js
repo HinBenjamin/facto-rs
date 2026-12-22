@@ -44,10 +44,17 @@ const STRINGS = {
     legendPartial: " Small points: each individual as seen by one group alone; the individual is at their centre.",
     groups: "Groups",
     groupsHint: "The closer a group is to 1 on an axis, the more it is linked to that axis.",
+    axes: "Partial axes",
+    axesHint: "The first two axes of each group analysed alone, placed by their correlations with the axes of the whole analysis.",
+    axisOf: (group, d) => `${group}, dim ${d}`,
+    within: "Within", rv: "RV coefficients", lg: "Lg coefficients", whole: "Whole analysis",
+    rvHint: "RV: from 0, no common structure, to 1, the same configuration of individuals. Lg grows with the number of dimensions two groups share.",
+    ratio: (values) => `Between inertia over total inertia of the partial points: ${values}. Near 1, the groups agree on the axis.`,
+    exportRv: "RV and Lg (CSV)", caRows: (n) => `Supplementary rows (${n})`,
     details: "Results", github: "facto-rs on GitHub",
     conventions: "Conventions: rows with a missing value in an active variable are left out; a missing value in a supplementary numeric variable takes the mean. Variables are standardised with the standard deviation in n, while the Variables table gives the one in n − 1. The sign of an axis is arbitrary.",
     one_row: "Row", one_col: "Column", one_ind: "Individual", one_var: "Variable", one_cat: "Category", categories: "Categories",
-    one_quanti: "Supplementary variable", one_qualisup: "Supplementary category", one_colsup: "Supplementary column", one_group: "Group",
+    one_quanti: "Supplementary variable", one_qualisup: "Supplementary category", one_colsup: "Supplementary column", one_rowsup: "Supplementary row", one_axis: "Partial axis", one_group: "Group",
     cos2Plane: "cos² (plane)", cos2OnPlane: "cos² on this plane",
     errShort: "Paste a header line and at least two rows.",
     errDelim: "Separate the values with commas, semicolons or tabs.",
@@ -110,10 +117,17 @@ const STRINGS = {
     legendPartial: " Petits points : chaque individu vu par un seul groupe ; l'individu est en leur centre.",
     groups: "Groupes",
     groupsHint: "Plus un groupe est proche de 1 sur un axe, plus il est lié à cet axe.",
+    axes: "Axes partiels",
+    axesHint: "Les deux premiers axes de chaque groupe analysé seul, placés par leurs corrélations avec les axes de l'analyse globale.",
+    axisOf: (group, d) => `${group}, dim ${d}`,
+    within: "Intra", rv: "Coefficients RV", lg: "Coefficients Lg", whole: "Analyse globale",
+    rvHint: "RV : de 0, aucune structure commune, à 1, même configuration des individus. Lg augmente avec le nombre de dimensions partagées par deux groupes.",
+    ratio: (values) => `Inertie inter sur inertie totale des points partiels : ${values}. Proche de 1, les groupes s'accordent sur l'axe.`,
+    exportRv: "RV et Lg (CSV)", caRows: (n) => `Lignes supplémentaires (${n})`,
     details: "Résultats", github: "facto-rs sur GitHub",
     conventions: "Conventions : les lignes ayant une valeur manquante sur une variable active sont écartées ; une valeur manquante d'une variable numérique supplémentaire est remplacée par la moyenne. La réduction utilise l'écart-type en n, le tableau Variables donne celui en n − 1. Le signe d'un axe est arbitraire.",
     one_row: "Ligne", one_col: "Colonne", one_ind: "Individu", one_var: "Variable", one_cat: "Modalité", categories: "Modalités",
-    one_quanti: "Variable supplémentaire", one_qualisup: "Modalité supplémentaire", one_colsup: "Colonne supplémentaire", one_group: "Groupe",
+    one_quanti: "Variable supplémentaire", one_qualisup: "Modalité supplémentaire", one_colsup: "Colonne supplémentaire", one_rowsup: "Ligne supplémentaire", one_axis: "Axe partiel", one_group: "Groupe",
     cos2Plane: "cos² (plan)", cos2OnPlane: "cos² sur ce plan",
     errShort: "Collez une ligne d'en-tête et au moins deux lignes de données.",
     errDelim: "Séparez les valeurs par des virgules, des points-virgules ou des tabulations.",
@@ -141,6 +155,7 @@ const $ = (id) => document.getElementById(id);
 const NS = "http://www.w3.org/2000/svg";
 const MAP = { id: "map", tip: "tip", w: 760, h: 560 };
 const CIRCLE = { id: "circle", tip: "circle-tip", w: 760, h: 560 }; // wide: room for the labels on both sides
+const AXES = { id: "axes", tip: "axes-tip", w: 760, h: 560 };
 const GROUPS = { id: "groups", tip: "groups-tip", w: 560, h: 560 };
 const PAD = { l: 44, r: 16, t: 16, b: 52 };
 // No teal here: it marks supplementary elements.
@@ -155,7 +170,7 @@ let data = null; // { names, vars, summaries }
 const MAX_MCA_LEVELS = 30; // more levels than this is rarely a questionnaire answer: not ticked by default
 // roles[method] maps a variable's index to "active", "sup" or "off" (missing means "off"); in an MFA,
 // "g0", "g1"… instead of "active". groupNames[g]: what the user typed, or { en, fr } from an example.
-const settings = { method: "pca", roles: { pca: new Map(), ca: new Map(), mca: new Map(), mfa: new Map() }, groupNames: [], scale: true, colour: -1, caSource: "table", caRow: -1, caCol: -1 };
+const settings = { method: "pca", roles: { pca: new Map(), ca: new Map(), mca: new Map(), mfa: new Map() }, groupNames: [], scale: true, colour: -1, caSource: "table", caRow: -1, caCol: -1, supRows: new Set() }; // supRows: names, CA only
 let view = null; // { res, x, y, tab }: the last successful analysis
 let error = null; // [key, ...args] (or [null, message]) so a language switch re-translates it
 
@@ -253,6 +268,7 @@ function resetSettings(preset) {
   }
   settings.colour = preset?.colour ? index(preset.colour) : -1;
   if (preset?.method) settings.method = preset.method;
+  settings.supRows = new Set(preset?.supRows);
   settings.caRow = quals[0] ?? -1;
   settings.caCol = quals[1] ?? -1;
   settings.caSource = nums.length < 2 && quals.length >= 2 ? "cross" : "table";
@@ -469,6 +485,7 @@ function runMfa() {
     { pairs: pairsOf(r.qualiSupCategories), levels: quali.levels, varNames: qualiJs.map(nameOf) },
   ]);
   const groupNames = groups.map(({ g }) => groupName(g));
+  const axisPairs = pairsOf(r.partialAxes); // [group, dimension of its own analysis]
   const colours = groups.map(({ g }) => groupColour(g));
   const numeric = groups.flatMap((group, k) => (isQual(group.js[0]) ? [] : group.js.map((j) => ({ j, k }))));
   const vars = { kind: "var", names: numeric.map(({ j }) => nameOf(j)), groups: numeric.map(({ k }) => k),
@@ -478,12 +495,15 @@ function runMfa() {
   const ignored = data.names.length - rows.length;
   const res = {
     method: "mfa", ncp: r.ncp, eig: r.eig,
-    a: { kind: "ind", names, rows, coord: r.indCoord, contrib: r.indContrib, cos2: r.indCos2 },
+    a: { kind: "ind", names, rows, coord: r.indCoord, contrib: r.indContrib, cos2: r.indCos2, within: r.indWithin },
     b: active[0],
     extra: active.slice(1), // the categories, when there are numeric groups too
     g: { kind: "group", names: groupNames, colours, coord: r.groupCoord, contrib: r.groupContrib, cos2: r.groupCos2 },
     // Every individual as seen by the first group, then by the second…
     partial: { kind: "partial", names: groupNames.flatMap((group) => names.map((name) => `${name} (${group})`)), coord: r.indPartial },
+    axes: { kind: "axis", names: axisPairs.map(([k, d]) => t("axisOf", groupNames[k], d + 1)), groups: axisPairs.map(([k]) => k),
+      shown: axisPairs.map(([, d]) => d < 2), cor: r.axisCor, coord: r.axisCor, contrib: r.axisContrib, cos2: r.axisCor.map((x) => x * x) },
+    rv: r.groupRv, lg: r.groupLg, ratio: r.inertiaRatio,
     sup: supEntries(r, quantiJs, supNames),
     stats: [
       [t("individuals") + (ignored ? `, ${t("ignored", ignored)}` : ""), String(rows.length)],
@@ -507,17 +527,23 @@ function runCa() {
   const vars = withRole("active", "num").map((j) => data.vars[j]);
   if (vars.length < 2) throw new DataError("errCaVars");
   const supVars = withRole("sup", "num").map((j) => data.vars[j]);
+  const isSup = (i) => settings.supRows.has(data.names[i]);
   data.names.forEach((name, i) => {
-    const gap = [...vars, ...supVars].find((v) => v.values[i] === null);
+    // Where a supplementary row meets a supplementary column, the count plays no part.
+    const gap = [...vars, ...(isSup(i) ? [] : supVars)].find((v) => v.values[i] === null);
     if (gap) throw new DataError("errMissingCount", name, gap.name);
   });
-  const rows = data.names.map((_, i) => i);
-  return caOf(matrix(vars, rows), data.names, vars.map((v) => v.name), { values: matrix(supVars, rows), names: supVars.map((v) => v.name) });
+  const all = data.names.map((_, i) => i), rows = all.filter((i) => !isSup(i)), supRows = all.filter(isSup);
+  const rowName = (i) => data.names[i], none = new Float64Array(0);
+  return caOf(matrix(vars, rows), rows.map(rowName), vars.map((v) => v.name),
+    { values: supVars.length ? matrix(supVars, rows) : none, names: supVars.map((v) => v.name) },
+    { values: supRows.length ? matrix(vars, supRows) : none, names: supRows.map(rowName) });
 }
 
-function caOf(values, rowNames, colNames, colSup = { values: new Float64Array(0), names: [] }) {
+const NO_SUP = { values: new Float64Array(0), names: [] };
+function caOf(values, rowNames, colNames, colSup = NO_SUP, rowSup = NO_SUP) {
   const r = core(() => ca(Float64Array.from(values), rowNames.length, colNames.length, 1000,
-    new Float64Array(0), 0, colSup.values, colSup.names.length), rowNames, colNames, colSup.names);
+    rowSup.values, rowSup.names.length, colSup.values, colSup.names.length), rowNames, colNames, colSup.names, [], rowSup.names);
   const total = values.reduce((a, b) => a + b, 0);
   const inertia = r.eig.reduce((a, b) => a + b, 0);
   if (inertia < 1e-12) {
@@ -528,7 +554,10 @@ function caOf(values, rowNames, colNames, colSup = { values: new Float64Array(0)
     method: "ca", ncp: r.ncp, eig: r.eig,
     a: { kind: "row", names: rowNames, coord: r.rowCoord, contrib: r.rowContrib, cos2: r.rowCos2 },
     b: { kind: "col", names: colNames, coord: r.colCoord, contrib: r.colContrib, cos2: r.colCos2 },
-    sup: colSup.names.length ? [{ kind: "colsup", side: "b", plot: "map", names: colSup.names, coord: r.colSupCoord, cos2: r.colSupCos2 }] : [],
+    sup: [
+      { kind: "rowsup", side: "a", plot: "map", names: rowSup.names, coord: r.rowSupCoord, cos2: r.rowSupCos2 },
+      { kind: "colsup", side: "b", plot: "map", names: colSup.names, coord: r.colSupCoord, cos2: r.colSupCos2 },
+    ].filter((s) => s.names.length),
     stats: [
       [t("inertia"), num(inertia, 4)],
       [t("chi2"), `${num(inertia * total, 1)} (${(rowNames.length - 1) * (colNames.length - 1)})`],
@@ -539,7 +568,7 @@ function caOf(values, rowNames, colNames, colSup = { values: new Float64Array(0)
 }
 
 /** Runs a call into the Rust core, turning its English, 0-based errors into translated ones. */
-function core(call, rowNames, colNames, supQuanti = [], supQuali = []) {
+function core(call, rowNames, colNames, supQuanti = [], supQuali = [], supRows = []) {
   try {
     return call();
   } catch (e) {
@@ -557,6 +586,7 @@ function core(call, rowNames, colNames, supQuanti = [], supQuali = []) {
     // Supplementary columns of a CA are numbered among themselves, like supplementary numeric variables.
     if ((m = msg.match(/^supplementary variable (\d+) is constant$/))) throw new DataError("errConstant", supQuanti[m[1]]);
     if ((m = msg.match(/^supplementary variable (\d+) has a single category$/))) throw new DataError("errSingle", supQuali[m[1]]);
+    if ((m = msg.match(/^supplementary row (\d+) is empty$/))) throw new DataError("errEmptyRow", supRows[m[1]]);
     if ((m = msg.match(/^supplementary column (\d+) is empty$/))) throw new DataError("errEmptyCol", supQuanti[m[1]]);
     throw new Error(msg);
   }
@@ -573,9 +603,14 @@ function renderControls() {
   $("scale").checked = settings.scale;
   $("ca-source").value = settings.caSource;
   $("ca-cross").hidden = !cross;
+  $("ca-rows-box").hidden = cross || !data;
   $("group-names").innerHTML = !data ? "" : mfaGroups().map(({ g }) =>
     `<label><span class="dot" style="background:${groupColour(g)}"></span><input type="text" data-group="${g}" value="${escapeHtml(groupName(g))}" aria-label="${escapeHtml(t("groupN", g + 1))}"></label>`).join("");
   if (!data) return;
+  const supCount = data.names.filter((name) => settings.supRows.has(name)).length;
+  $("ca-rows-title").textContent = t("caRows", supCount);
+  $("ca-rows").innerHTML = data.names.map((name, i) =>
+    `<label class="check"><input type="checkbox" data-row="${i}" ${settings.supRows.has(name) ? "checked" : ""}> ${escapeHtml(name)}</label>`).join("");
   const quals = qualitative();
   const options = (list, current, extra = []) =>
     [...extra, ...list.map((j) => new Option(data.vars[j].name, j, false, j === current))];
@@ -611,8 +646,9 @@ function renderVariables() {
   renderData();
 }
 
-/** The imported data as a table, easier to read than the CSV; supplementary columns in teal. */
+/** The imported data as a table, easier to read than the CSV; supplementary rows and columns in teal. */
 function renderData() {
+  const supRow = (name) => settings.method === "ca" && settings.caSource === "table" && settings.supRows.has(name);
   const sup = data.vars.map((_, j) => roleOf(j) === "sup");
   const head = `<tr><th></th>${data.vars.map((v, j) => `<th class="${sup[j] ? "sup" : ""}">${escapeHtml(v.name)}</th>`).join("")}</tr>`;
   const cell = (v, i) => {
@@ -621,7 +657,7 @@ function renderData() {
     // Every digit the file had: this is the data, not a summary.
     return v.type === "num" ? `<td>${x.toLocaleString(lang, { maximumFractionDigits: 12 })}</td>` : `<td class="txt">${escapeHtml(x)}</td>`;
   };
-  const body = data.names.map((name, i) => `<tr><th>${escapeHtml(name)}</th>${data.vars.map((v) => cell(v, i)).join("")}</tr>`).join("");
+  const body = data.names.map((name, i) => `<tr><th class="${supRow(name) ? "sup" : ""}">${escapeHtml(name)}</th>${data.vars.map((v) => cell(v, i)).join("")}</tr>`).join("");
   $("data-table").innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
 }
 
@@ -650,12 +686,12 @@ function renderAll() {
   $("toggle-a").textContent = t(caView ? "rows" : "individuals");
   $("toggle-b").textContent = t(caView ? "columns" : "categories");
   $("circle-card").hidden = !view || !hasCircle(view.res);
-  $("groups-card").hidden = !view?.res.g;
+  $("groups-card").hidden = $("axes-card").hidden = !view?.res.g;
   $("tab-g").hidden = !view?.res.g;
   $("show-b").parentElement.hidden = !!view && !mapSquares(view.res).length && !view.res.sup.some((s) => s.plot === "map");
   if (!view) {
     $("legend").textContent = "";
-    for (const id of ["map", "circle", "groups", "details", "scree", "dimx", "dimy"]) $(id).replaceChildren();
+    for (const id of ["map", "circle", "groups", "axes", "details", "rv", "scree", "dimx", "dimy"]) $(id).replaceChildren();
     for (const id of ["stat1k", "stat2k"]) $(id).textContent = "";
     for (const id of ["stat1", "stat2", "timing"]) $(id).textContent = "–";
     return;
@@ -678,8 +714,11 @@ function renderAll() {
 function renderPlots() {
   renderScree();
   drawMap();
-  if (hasCircle(view.res)) drawCircle();
-  if (view.res.g) drawGroups();
+  if (hasCircle(view.res)) drawCorrelations();
+  if (view.res.g) {
+    drawGroups();
+    drawCircle(AXES, [view.res.axes]);
+  }
   renderTable();
 }
 
@@ -751,8 +790,10 @@ function drawMap() {
   }));
   if (res.method === "pca" || $("show-a").checked) add(res.a, "circle");
   if ($("show-b").checked) for (const src of mapSquares(res)) add(src, "square");
-  // Supplementary categories and columns go with the categories or columns (always, in a PCA).
-  for (const s of res.sup) if (s.plot === "map" && (res.method === "pca" || $("show-b").checked)) add(s, "square", true);
+  // Supplementary elements go with the active ones of their side (always, in a PCA).
+  for (const s of res.sup) {
+    if (s.plot === "map" && (res.method === "pca" || $(`show-${s.side}`).checked)) add(s, s.side === "a" ? "circle" : "square", true);
+  }
   // With partial points the colours tell the groups of variables apart, not the individuals.
   const groups = partial ? { entries: groupKey(res), of: () => null } : colourGroups();
   const small = !partial ? [] : res.partial.names.map((name, i) => ({
@@ -804,7 +845,7 @@ function drawMap() {
     const cx = X(p.x), cy = Y(p.y);
     const group = p.src === res.a ? groups?.of(p.i) : null;
     if (p.shape === "circle") {
-      const c = el("circle", { cx, cy, r: res.method === "mca" ? 3.5 : 5, class: "pt row-pt" }, g);
+      const c = el("circle", { cx, cy, r: res.method === "mca" ? 3.5 : 5, class: `pt ${p.sup ? "sup-pt" : "row-pt"}` }, g);
       if (group) c.setAttribute("style", `fill:${group[1]}`);
       else if (partial) c.setAttribute("style", `fill:${NEUTRAL}`); // no group's colour
     } else el("rect", { x: cx - 5, y: cy - 5, width: 10, height: 10, rx: 2, class: `pt ${p.sup ? "sup-pt" : "col-pt"}` }, g);
@@ -819,16 +860,21 @@ function drawMap() {
   for (const p of byQuality.length <= 100 ? byQuality : byQuality.slice(0, 30)) placeLabel(p, placed);
 }
 
-function drawCircle() {
-  const svg = $("circle");
+/** Active variables (PCA, MFA), then supplementary numeric ones, dashed. */
+const drawCorrelations = () => drawCircle(CIRCLE,
+  [...(view.res.b.kind === "var" ? [view.res.b] : []), ...view.res.sup.filter((s) => s.plot === "circle")]);
+
+/** Arrows in the unit circle: the correlations `cor` of each source's items with the two axes. */
+function drawCircle(plot, sources) {
+  const svg = $(plot.id);
   svg.replaceChildren();
-  const { w, h } = CIRCLE, c = w / 2, m = h / 2, R = m - 44;
+  const { w, h } = plot, c = w / 2, m = h / 2, R = m - 44;
   const defs = el("defs", {}, svg);
   const { res } = view;
   // In an MFA the arrows take their group's colour, each needing its own arrow head.
   const colours = res.g?.colours ?? [];
   for (const [id, cls, style] of [["head", "arrow-head"], ["head-sup", "arrow-head sup"], ...colours.map((c, k) => [`head-${k}`, "arrow-head", `fill:${c}`])]) {
-    const marker = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+    const marker = el("marker", { id: `${plot.id}-${id}`, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
     el("path", { d: "M0,0 L10,5 L0,10 z", class: cls, ...(style && { style }) }, marker);
   }
   el("line", { x1: c - R - 16, x2: c + R + 16, y1: m, y2: m, class: "zero" }, svg);
@@ -837,13 +883,13 @@ function drawCircle() {
   el("text", { x: w - 16, y: h - 16, "text-anchor": "end", class: "axis-label" }, svg, dimName(view.x));
   const placed = [];
   if (view.y >= 0) placed.push(el("text", { x: 16, y: 24, class: "axis-label" }, svg, dimName(view.y)).getBBox());
-  if (res.g && res.b.groups) placed.push(...drawKey(svg, groupKey(res).filter((_, k) => res.b.groups.includes(k)), w - 16));
+  const used = sources.flatMap((src) => src.groups ?? []);
+  if (used.length) placed.push(...drawKey(svg, groupKey(res).filter((_, k) => used.includes(k)), w - 16));
 
-  // Active variables (PCA, MFA), then supplementary numeric ones, dashed.
-  const sources = [...(res.b.kind === "var" ? [res.b] : []), ...res.sup.filter((s) => s.plot === "circle")];
   const labels = [];
   for (const src of sources) src.names.forEach((name, i) => {
-    const sup = src !== res.b;
+    if (src.shown && !src.shown[i]) return;
+    const sup = src.kind === "quanti";
     const k = src.groups?.[i]; // its group, in an MFA
     const x = at(src, "cor", i, view.x), y = at(src, "cor", i, view.y);
     const q = at(src, "cos2", i, view.x) + at(src, "cos2", i, view.y);
@@ -851,11 +897,11 @@ function drawCircle() {
     g.style.opacity = 0.28 + 0.72 * Math.min(1, q);
     const tx = c + x * R, ty = m - y * R, len = Math.hypot(x, y) || 1;
     el("line", { x1: c, y1: m, x2: tx, y2: ty, class: sup ? "arrow sup" : "arrow",
-      "marker-end": `url(#head${sup ? "-sup" : k === undefined ? "" : `-${k}`})`, ...(k !== undefined && { style: `stroke:${colours[k]}` }) }, g);
+      "marker-end": `url(#${plot.id}-head${sup ? "-sup" : k === undefined ? "" : `-${k}`})`, ...(k !== undefined && { style: `stroke:${colours[k]}` }) }, g);
     el("circle", { cx: tx, cy: ty, r: 9, fill: "transparent", class: "hit" }, g); // easier to hover than the arrow
     labels.push({ sup, q, up: y >= 0 ? -13 : 13, y: ty - (y / len) * 8 + 4,
       text: el("text", { x: tx + (x / len) * 8, "text-anchor": x >= 0 ? "start" : "end", class: sup ? "lbl col sup" : "lbl col" }, g, name) });
-    hover(g, CIRCLE, tipLines(src, i, name, q, k === undefined ? null : [res.g.names[k]], "cor"), tx, ty);
+    hover(g, plot, tipLines(src, i, name, q, k === undefined ? null : [res.g.names[k]], "cor"), tx, ty);
   });
   // Labels of close arrows would overlap: try a little further from the centre, then a little closer.
   // One that fits nowhere is left to the tooltip; supplementary and well represented variables go first.
@@ -975,19 +1021,32 @@ function renderTable() {
     items.push(...s.names.map((_, i) => ({ s, i })).sort((a, b) => plane(s, b.i) - plane(s, a.i)));
   }
 
+  const within = active[0].within ? dims : []; // individuals of an MFA
   const head = `<tr><th>${sideName(side)}</th>${dims.map((d) => `<th>Coord ${d + 1}</th>`).join("")}${dims
-    .map((d) => `<th>Contrib ${d + 1}</th>`).join("")}<th>${t("cos2Plane")}</th></tr>`;
+    .map((d) => `<th>Contrib ${d + 1}</th>`).join("")}${within.map((d) => `<th>${t("within")} ${d + 1}</th>`).join("")}<th>${t("cos2Plane")}</th></tr>`;
   const body = items.map(({ s, i }) => {
     const q = plane(s, i);
     const name = active.includes(s) ? escapeHtml(s.names[i]) : `${escapeHtml(s.names[i])}<span class="tag">${t("supTag")}</span>`;
     const contrib = (d, k) => (s.contrib ? bar(at(s, "contrib", i, d), maxContrib[k], `${num(at(s, "contrib", i, d), 1)} %`) : "–");
     return `<tr><td>${name}</td>${dims.map((d) => `<td>${num(at(s, "coord", i, d), 3)}</td>`).join("")}${dims
-      .map((d, k) => `<td>${contrib(d, k)}</td>`).join("")}<td>${bar(q, 1, num(q, 2))}</td></tr>`;
+      .map((d, k) => `<td>${contrib(d, k)}</td>`).join("")}${within.map((d) => `<td>${num(at(s, "within", i, d), 1)} %</td>`).join("")}<td>${bar(q, 1, num(q, 2))}</td></tr>`;
   }).join("");
   $("details").innerHTML = `<table class="${side === "a" ? "rows" : "cols"}-tab"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+  $("rv").innerHTML = side === "g" ? rvTables(dims) : "";
   $("tab-a").setAttribute("aria-selected", side === "a");
   $("tab-b").setAttribute("aria-selected", side === "b");
   $("tab-g").setAttribute("aria-selected", side === "g");
+}
+
+/** RV and Lg between the groups of an MFA, and how much the groups agree on the axes. */
+function rvTables(dims) {
+  const { res } = view;
+  const names = [...res.g.names, t("whole")], n = names.length;
+  const table = (values, digits) => `<div class="table-wrap"><table><thead><tr><th></th>${names.map((name) => `<th>${escapeHtml(name)}</th>`).join("")}</tr></thead><tbody>${
+    names.map((name, i) => `<tr><td>${escapeHtml(name)}</td>${names.map((_, j) => `<td>${num(values[i * n + j], digits)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const ratios = dims.map((d) => `Dim ${d + 1} = ${num(res.ratio[d], 2)}`).join(lang === "fr" ? " ; " : "; ");
+  return `<p class="hint">${t("ratio", ratios)}</p><h3>${t("rv")}</h3>${table(res.rv, 2)}<h3>${t("lg")}</h3>${table(res.lg, 2)}
+    <p class="hint">${t("rvHint")}</p><button id="export-rv">${t("exportRv")}</button>`;
 }
 
 function onDims() {
@@ -1032,7 +1091,7 @@ function svgString({ id, w, h }) {
   return new XMLSerializer().serializeToString(svg).replace(/var\(--c(\d)\)/g, (_, k) => PALETTE[k]);
 }
 
-const fileName = (plot) => (plot === CIRCLE ? "facto-rs-variables" : plot === GROUPS ? "facto-rs-groups" : { mfa: "facto-rs-mfa-map", pca: "facto-rs-individuals", mca: "facto-rs-mca-map", ca: "facto-rs-map" }[view.res.method]);
+const fileName = (plot) => (plot === CIRCLE ? "facto-rs-variables" : plot === GROUPS ? "facto-rs-groups" : plot === AXES ? "facto-rs-partial-axes" : { mfa: "facto-rs-mfa-map", pca: "facto-rs-individuals", mca: "facto-rs-mca-map", ca: "facto-rs-map" }[view.res.method]);
 const exportSvg = (plot) => download(new Blob([svgString(plot)], { type: "image/svg+xml" }), `${fileName(plot)}.svg`);
 
 async function exportPng(plot) {
@@ -1055,7 +1114,7 @@ const csvBlob = (lines) => new Blob([`${lines.join("\n")}\n`], { type: "text/csv
 const TYPE = {
   row: "row", col: "column", ind: "individual", var: "variable", cat: "category",
   quanti: "supplementary_variable", qualisup: "supplementary_category", colsup: "supplementary_column",
-  group: "group", partial: "partial_individual",
+  group: "group", partial: "partial_individual", axis: "partial_axis", rowsup: "supplementary_row",
 };
 
 function exportResults() {
@@ -1063,9 +1122,9 @@ function exportResults() {
   const dims = Array.from({ length: res.ncp }, (_, d) => d);
   // PCA variables also get their correlations, which differ from coordinates when not standardised.
   // MCA categories get their test values.
-  const fields = ["coord", "contrib", "cos2", ...(res.method === "ca" ? [] : ["cor", "v_test"])];
+  const fields = ["coord", "contrib", "cos2", ...(res.method === "ca" ? [] : ["cor", "v_test"]), ...(res.method === "mfa" ? ["within"] : [])];
   const lines = [["type", "name", ...fields.flatMap((f) => dims.map((d) => `${f}_${d + 1}`))].join(",")];
-  for (const src of [res.a, res.b, ...(res.extra ?? []), res.g, res.partial, ...res.sup].filter(Boolean)) {
+  for (const src of [res.a, res.b, ...(res.extra ?? []), res.g, res.partial, res.axes, ...res.sup].filter(Boolean)) {
     src.names.forEach((name, i) => lines.push([TYPE[src.kind], csvCell(name),
       ...fields.flatMap((f) => dims.map((d) => (src[f] ? at(src, f, i, d) : "")))].join(",")));
   }
@@ -1075,11 +1134,20 @@ function exportResults() {
 function exportEig() {
   let cumulative = 0;
   // Array.from: eig is a Float64Array, whose .map() would turn each line into NaN.
-  const lines = ["dimension,eigenvalue,percent,cumulative_percent", ...Array.from(view.res.eig, (v, d) => {
+  const { ratio } = view.res; // MFA only
+  const lines = [`dimension,eigenvalue,percent,cumulative_percent${ratio ? ",inertia_ratio" : ""}`, ...Array.from(view.res.eig, (v, d) => {
     cumulative += pct(d);
-    return [d + 1, v, pct(d), cumulative].join(",");
+    return [d + 1, v, pct(d), cumulative, ...(ratio ? [ratio[d]] : [])].join(",");
   })];
   download(csvBlob(lines), "facto-rs-eigenvalues.csv");
+}
+
+function exportRv() {
+  const { g, rv, lg } = view.res;
+  const names = [...g.names, t("whole")], n = names.length;
+  const lines = [["coefficient", "group", ...names].map(csvCell).join(","), ...[["RV", rv], ["Lg", lg]].flatMap(([label, values]) =>
+    names.map((name, i) => [label, csvCell(name), ...values.slice(i * n, (i + 1) * n)].join(",")))];
+  download(csvBlob(lines), "facto-rs-rv.csv");
 }
 
 // --- Wiring --------------------------------------------------------------------------
@@ -1112,6 +1180,14 @@ $("vars").addEventListener("change", (e) => {
   changeSettings(() => {})();
   $("vars").querySelector(`[data-var="${j}"]`).focus(); // the table was drawn again: keep the keyboard's place
 });
+$("ca-rows").addEventListener("change", (e) => {
+  settings.supRows[e.target.checked ? "add" : "delete"](data.names[e.target.dataset.row]);
+  const { scrollTop } = $("ca-rows");
+  changeSettings(() => {})();
+  $("ca-rows").scrollTop = scrollTop; // the list was drawn again: keep the reader's place
+  $("ca-rows").querySelector(`[data-row="${e.target.dataset.row}"]`).focus({ preventScroll: true });
+});
+$("rv").addEventListener("click", (e) => { if (e.target.id === "export-rv") exportRv(); });
 $("group-names").addEventListener("change", (e) => {
   settings.groupNames[e.target.dataset.group] = e.target.value.trim();
   renderVariables(); // not renderControls(): it would replace the name being tabbed to
@@ -1134,6 +1210,8 @@ $("export-circle-svg").addEventListener("click", ifResults(() => exportSvg(CIRCL
 $("export-circle-png").addEventListener("click", ifResults(() => exportPng(CIRCLE)));
 $("export-groups-svg").addEventListener("click", ifResults(() => exportSvg(GROUPS)));
 $("export-groups-png").addEventListener("click", ifResults(() => exportPng(GROUPS)));
+$("export-axes-svg").addEventListener("click", ifResults(() => exportSvg(AXES)));
+$("export-axes-png").addEventListener("click", ifResults(() => exportPng(AXES)));
 $("export-results").addEventListener("click", ifResults(exportResults));
 $("export-eig").addEventListener("click", ifResults(exportEig));
 document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang)));

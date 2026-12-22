@@ -136,20 +136,20 @@ Benzécri's or Greenacre's adjustment.
 
 **3. Two more indicators**, from the coordinates $`G_{kd}`$ of the categories:
 
-- **Test value** (`var_v_test`). If the $`n_k`$ individuals were drawn at random, it would
-  have mean 0 and variance 1; beyond ±2, the category is away from the origin on that
-  dimension at about the 5 % level.
+**Test value** (`var_v_test`). If the $`n_k`$ individuals were drawn at random, it would
+have mean 0 and variance 1; beyond ±2, the category is away from the origin on that
+dimension at about the 5 % level.
 
-  ```math
-  t_{kd} = G_{kd} \sqrt{\frac{(n - 1)\, n_k}{n - n_k}}
-  ```
+```math
+t_{kd} = G_{kd} \sqrt{\frac{(n - 1)\, n_k}{n - n_k}}
+```
 
-- **Correlation ratio** (`eta2`) of variable $`q`$: the share, from 0 to 1, of the
-  dimension's variance that its categories explain.
+**Correlation ratio** (`eta2`) of variable $`q`$: the share, from 0 to 1, of the
+dimension's variance that its categories explain.
 
-  ```math
-  \eta^2_{qd} = \sum_{k \in q} \frac{n_k}{n}\, G_{kd}^2
-  ```
+```math
+\eta^2_{qd} = \sum_{k \in q} \frac{n_k}{n}\, G_{kd}^2
+```
 
 ## Multiple factor analysis (MFA)
 

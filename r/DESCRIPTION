@@ -1,6 +1,6 @@
 Package: factorust
 Title: Factor Analysis in Rust: PCA, CA, MCA and MFA
-Version: 0.4.0
+Version: 0.4.1
 Authors@R: person("Benjamin", "Hin", role = c("aut", "cre"), email = "HinBenjamin@users.noreply.github.com")
 Description: Principal component analysis, correspondence analysis, multiple
     correspondence analysis and multiple factor analysis, with supplementary

@@ -239,7 +239,7 @@ checksum = "2b14b339eb76d07f052cdbad76ca7c1310e56173a138095d3bf42a23c06ef5d8"
 
 [[package]]
 name = "facto-rs"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "faer",
  "matrixmultiply",

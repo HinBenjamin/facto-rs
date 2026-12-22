@@ -323,6 +323,13 @@ ticked, `c` otherwise.
 - Table of variables: mean, median, and a standard deviation that divides by
   $`n - 1`$, as is usual for describing a sample. The analyses divide by $`n`$.
 
+**Home page terminal** ([`web/terminal.js`](web/terminal.js)). It runs the same code on the
+example data, without the supplementary elements, which do not change the axes. PCA and MFA
+standardise the variables. The bars show each dimension's share of the total inertia,
+$`\lambda_d / \sum_e \lambda_e`$. The points named on the map are those with the highest
+contribution to its plane, $`(\lambda_1 c_1 + \lambda_2 c_2) / (\lambda_1 + \lambda_2)`$ where
+$`c_d`$ is the contribution to dimension $`d`$, as long as the name does not cover anything.
+
 ## Numerical notes
 
 - **Decomposition.** The library computes the eigenvalues and eigenvectors of the smaller

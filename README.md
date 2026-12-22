@@ -8,7 +8,7 @@ multiple factor analysis (MFA), from a single Rust core.
 
 ## Studio
 
-**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** runs the library in your browser, compiled to WebAssembly (140 KB to download).
+**[hinbenjamin.github.io/facto-rs/studio.html](https://hinbenjamin.github.io/facto-rs/studio.html)** runs the library in your browser, compiled to WebAssembly (140 KB to download).
 Import a CSV file, choose the role of each variable, and read the factor maps,
 the correlation circle, the contributions and the cos². Plots export to SVG and
 PNG, results to CSV. The interface is in English and French, and your data never

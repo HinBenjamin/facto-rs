@@ -3,394 +3,221 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>facto-rs studio</title>
-<meta name="description" content="Principal component, correspondence, multiple correspondence and multiple factor analysis of your own data, computed in the browser.">
+<title>facto-rs</title>
+<meta name="description" content="Factor analysis for Rust, Python, R and the browser: PCA, CA, MCA and MFA from a single Rust core.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Press+Start+2P&display=swap">
+<link rel="stylesheet" href="theme.css">
 <style>
-  :root {
-    --bg: #f3f5f8; --surface: #ffffff; --ink: #14202e; --muted: #586474; --line: #dbe1e8; --grid: #eaeef2;
-    --row-soft: #e5ecfb; --col-soft: #fbe7e3; --sup: #0a7d62;
-    /* Categorical colours, same order as PALETTE in app.js (light values, used by the exports). */
-    --c0: #2456c7; --c1: #d1432c; --c2: #d19a00; --c3: #d46ab0; --c4: #1a9bc7; --c5: #7a3fa8; --c6: #6f8a12;
-    --row: var(--c0); --col: var(--c1);
-    color-scheme: light dark;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0c1015; --surface: #12161c; --ink: #e7ecf2; --muted: #98a4b3; --line: #29313c; --grid: #1c222b;
-      --row-soft: #1b2a4a; --col-soft: #43211c; --sup: #3fc49b;
-      --c0: #5b8def; --c1: #db4d3a; --c2: #c69312; --c3: #e070b8; --c4: #2ba3cc; --c5: #9d63dd; --c6: #84a02a;
-    }
-  }
-  * { box-sizing: border-box; }
-  html { scroll-padding-top: 72px; }
-  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
   body {
-    margin: 0; background: var(--surface); color: var(--ink);
-    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    -webkit-font-smoothing: antialiased;
+    /* A dot of 2 pixels every 24, and a few lit cells every 240. */
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath fill='%231f1f24' d='M0 0h2v2H0z'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cpath fill='%230d0d10' d='M48 24h24v24H48zM72 48h24v24H72zM168 144h24v24h-24zM24 192h24v24H24z'/%3E%3C/svg%3E");
   }
-  a { color: var(--row); text-underline-offset: 3px; }
-  h1 { font-size: 26px; line-height: 1.2; letter-spacing: -0.015em; margin: 0; font-weight: 600; text-wrap: balance; }
-  h2 { font-size: 17px; line-height: 1.3; margin: 0 0 12px; font-weight: 600; }
-  aside h2 { font-size: 15px; }
-  .hint { color: var(--muted); font-size: 13.5px; margin: 0; max-width: 72ch; }
-
-  /* Top bar: the four methods are the main navigation. */
-  .bar {
-    position: sticky; top: 0; z-index: 10; display: flex; align-items: stretch; gap: 0 28px; min-height: 56px; padding: 0 24px;
-    background: var(--surface); border-bottom: 1px solid var(--line);
-  }
-  .brand { align-self: center; font-weight: 650; font-size: 17px; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
-  .methods { display: flex; }
-  .methods button { border: 0; border-radius: 0; background: none; padding: 0 16px; color: var(--muted); font-size: 15px; box-shadow: inset 0 0 0 transparent; }
-  .methods button:hover { color: var(--ink); }
-  .methods button[aria-pressed="true"] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px 0 var(--row); }
-  .status { margin-left: auto; align-self: center; color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .lang { align-self: center; display: inline-flex; gap: 2px; }
-  .lang button { border: 0; background: none; padding: 5px 8px; font-size: 13.5px; color: var(--muted); }
-  .lang button[aria-pressed="true"] { color: var(--ink); font-weight: 600; background: var(--bg); }
-
-  .shell { display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: calc(100vh - 57px); }
-  aside { background: var(--bg); border-right: 1px solid var(--line); padding: 4px 24px 32px; min-width: 0; }
-  aside section { padding: 22px 0; }
-  aside section + section { border-top: 1px solid var(--line); }
-  main { padding: 28px 32px 40px; min-width: 0; max-width: 1560px; }
-  main section { padding-top: 32px; min-width: 0; }
-  .intro .hint { margin-top: 6px; }
-  .jump { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; font-size: 14px; }
-  /* Plots sit side by side when there is room for two. */
-  .plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 620px), 1fr)); gap: 0 40px; }
-  .plots > section { max-width: 920px; }
-
-  button, .file, select, textarea, input[type=text] {
-    font: inherit; font-size: 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
-  }
-  button, .file { padding: 7px 12px; cursor: pointer; }
-  button:hover, .file:hover { border-color: var(--muted); }
-  .primary { background: var(--c0); border-color: var(--c0); color: #fff; font-weight: 600; }
-  @media (prefers-color-scheme: dark) { .primary { color: #0c1015; } }
-  select { padding: 6px 8px; max-width: 100%; }
-  :is(a, button, select, textarea, input, summary):focus-visible, .file:focus-within { outline: 2px solid var(--row); outline-offset: 2px; }
-  svg g:focus { outline: none; }
-  svg g:focus-visible .pt, svg g:focus-visible .hit { stroke: var(--ink); stroke-width: 2; }
-  input[type=checkbox] { accent-color: var(--c0); width: 16px; height: 16px; margin: 0; }
-  textarea { width: 100%; height: 200px; resize: vertical; padding: 10px; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .file { display: block; text-align: center; position: relative; }
-  .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  .source { display: grid; gap: 10px; }
-  .source select { width: 100%; }
-  details summary { cursor: pointer; font-size: 14px; color: var(--muted); }
-  details[open] summary { margin-bottom: 10px; color: var(--ink); }
-  details .hint { margin: 8px 0 10px; }
-  .error { margin-top: 20px; padding: 12px 14px; border-left: 3px solid var(--col); background: var(--col-soft); font-size: 14.5px; }
-  .error:empty { display: none; }
-
-  .opts { display: grid; gap: 10px; }
-  .opts + .opts { margin-top: 10px; }
-  .opts label { font-size: 14px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .opts select { max-width: 190px; }
-  .opts input[type=text] { flex: 1; min-width: 0; padding: 5px 9px; }
-  label.check { display: inline-flex; align-items: center; justify-content: start; gap: 8px; color: var(--ink); cursor: pointer; }
-  .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
-  .dot.rows { background: var(--row); }
-  .dot.cols { background: var(--col); border-radius: 2px; }
-
-  .stats { display: grid; gap: 6px; margin: 0; font-size: 14px; }
-  .stats > div { display: flex; justify-content: space-between; gap: 12px; }
-  .stats dt { color: var(--muted); }
-  .stats dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
-  .scree { display: grid; gap: 6px; }
-  .scree > div { display: grid; grid-template-columns: 48px 1fr 52px; align-items: center; gap: 10px; font-size: 13px; }
-  .scree .bar-track { height: 8px; }
-  .scree .bar-track i { display: block; height: 100%; background: var(--muted); opacity: 0.45; border-radius: 0 3px 3px 0; }
-  .scree .on .bar-track i { opacity: 1; background: var(--row); }
-  .scree .pct { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
-  .scree .on .pct { color: var(--ink); }
-  aside .exports { margin-top: 16px; }
-
-  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-bottom: 12px; }
-  .toolbar label { font-size: 14px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
-  .toolbar label.check { color: var(--ink); }
-  .toolbar .hint { flex: 1 1 260px; }
-  .exports { display: inline-flex; gap: 6px; }
-  .exports button { font-size: 13px; padding: 5px 10px; }
-  .push { margin-left: auto; }
-
-  .plot { position: relative; }
-  .square { max-width: 600px; }
-  svg { width: 100%; height: auto; display: block; }
-  svg text { font: 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--ink); }
-  svg .axis { stroke: var(--line); stroke-width: 1; }
-  svg .grid { stroke: var(--grid); stroke-width: 1; }
-  svg .zero { stroke: var(--muted); stroke-width: 1; opacity: 0.7; }
-  svg .axis-label { font-weight: 600; }
-  svg .key { fill: var(--muted); }
-  svg .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-  svg .pt { cursor: pointer; }
-  svg .row-pt { fill: var(--row); }
-  svg .col-pt { fill: var(--col); }
-  svg .lbl { paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
-  svg .lbl.col { font-weight: 600; }
-  /* Supplementary elements: teal, hollow, italic. */
-  svg .sup-pt { fill: var(--surface); stroke: var(--sup); stroke-width: 2; }
-  svg .lbl.sup { fill: var(--sup); font-style: italic; }
-  svg .unit { fill: none; stroke: var(--muted); stroke-width: 1; opacity: 0.7; }
-  svg .arrow { stroke: var(--col); stroke-width: 1.6; }
-  svg .arrow-head { fill: var(--col); }
-  svg .arrow.sup { stroke: var(--sup); stroke-dasharray: 5 4; }
-  svg .arrow-head.sup { fill: var(--sup); }
-  .legend { margin-top: 8px; }
-  .tip {
-    position: absolute; pointer-events: none; background: var(--ink); color: var(--surface); padding: 8px 10px; z-index: 5;
-    border-radius: 6px; font-size: 12.5px; line-height: 1.45; opacity: 0; transition: opacity 0.1s; white-space: nowrap;
-    font-variant-numeric: tabular-nums; transform: translate(-50%, calc(-100% - 12px));
-  }
-
-  .tabs { display: inline-flex; gap: 20px; }
-  .tabs button { border: 0; border-radius: 0; background: none; padding: 5px 0; color: var(--muted); }
-  .tabs button:hover { color: var(--ink); }
-  .tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--row); }
-
-  /* Tables scroll in place; header row and row names stay in view. */
-  .table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
-  .table-wrap:empty { display: none; }
-  .tall { max-height: 420px; }
-  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; font-variant-numeric: tabular-nums; }
-  th, td { text-align: right; padding: 6px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  tbody tr:last-child > * { border-bottom: 0; }
-  thead th { position: sticky; top: 0; z-index: 2; background: var(--bg); font-weight: 600; color: var(--muted); }
-  th:first-child, td:first-child { text-align: left; }
-  tbody tr:hover > * { background: var(--bg); }
-  #data-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--surface); font-weight: 500; }
-  #data-table tbody tr:hover th { background: var(--bg); }
-  #data-table thead th:first-child { left: 0; z-index: 3; }
-  th.sup { color: var(--sup); font-style: italic; }
-  #data-table td.txt { text-align: left; }
-  #data-table td.na { color: var(--muted); font-style: italic; }
-  td .cell { display: inline-grid; grid-template-columns: 56px 48px; align-items: center; gap: 8px; }
-  td .mini { height: 6px; }
-  td .mini i { display: block; height: 100%; border-radius: 0 3px 3px 0; }
-  .rows-tab td .mini i { background: var(--row); }
-  .cols-tab td .mini i { background: var(--col); }
-  #rv > * { margin: 12px 0 0; }
-  #rv h3 { font-size: 15px; font-weight: 600; margin-top: 22px; }
-  #ca-rows { max-height: 220px; overflow-y: auto; gap: 6px; }
-  .tag { margin-left: 6px; font-size: 12px; color: var(--sup); font-style: italic; }
-  .vars-hint { margin-bottom: 12px; }
-  #vars td:first-child, #vars th:first-child { width: 76px; padding-right: 0; }
-  #vars select { font-size: 13px; padding: 2px 4px; }
-  #vars :is(td, th):is(:nth-child(2), :nth-child(3)) { text-align: left; }
-  #vars td.levels { text-align: left; color: var(--muted); white-space: normal; }
-  #vars tr.off td:not(:first-child) { opacity: 0.55; }
-  #vars tr.sup td:nth-child(2) { color: var(--sup); font-style: italic; }
-  .type { font-size: 12.5px; padding: 1px 7px; border-radius: 4px; background: var(--row-soft); }
-  .type.qual { background: var(--col-soft); }
-
-  footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); }
-  footer .hint + .hint { margin-top: 6px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  h2 { font: 400 17px/1.6 var(--pixel); margin: 0 0 28px; text-wrap: balance; }
+  h3 { font-size: 15px; line-height: 1.5; margin: 0 0 6px; }
+  p { margin: 0; max-width: 68ch; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .soft { color: var(--muted); }
+  code { font-family: var(--mono); }
 
-  /* Settings stay beside the results. */
-  @media (min-width: 861px) { aside { position: sticky; top: 57px; align-self: start; height: calc(100vh - 57px); overflow-y: auto; } }
-  @media (max-width: 860px) {
-    html { scroll-padding-top: 108px; }
-    .bar { flex-wrap: wrap; padding: 0 16px; }
-    .brand, .lang { padding: 10px 0; }
-    .lang { margin-left: auto; }
-    .status { display: none; }
-    .methods { order: 1; width: 100%; }
-    .methods button { flex: 1; padding: 10px 0; }
-    .shell { grid-template-columns: minmax(0, 1fr); }
-    aside { border-right: 0; border-bottom: 1px solid var(--line); padding: 0 16px 8px; }
-    main { padding: 24px 16px 32px; }
+  .top { border-bottom: 1px solid var(--line); background: var(--bg); }
+  .top .wrap { display: flex; align-items: center; gap: 28px; min-height: 60px; }
+  .top nav { display: flex; gap: 24px; margin-left: auto; }
+  .top nav a { color: var(--muted); text-decoration: none; }
+  .top nav a:hover { color: var(--ink); text-decoration: underline; }
+
+  .hero { padding: 48px 0 32px; }
+  h1 { font-size: clamp(19px, 3.3vw, 34px); line-height: 1.5; margin: 0 0 16px; text-wrap: balance; }
+  .hero p { max-width: 80ch; }
+  .actions { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 20px; }
+
+  .terminal { border: 1px solid var(--line); background: var(--surface); scroll-margin-top: 16px; }
+  .title { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--raised); color: var(--muted); font-size: 13px; }
+  .title i { width: 10px; height: 10px; background: var(--line); }
+  .title i:first-child { background: var(--accent); }
+  .title span { margin-left: 8px; }
+  .screen { position: relative; height: 474px; overflow-y: auto; padding: 18px 20px; }
+  .entry + .entry { margin-top: 28px; }
+  .cmd::before, .prompt label::before { content: "> "; color: var(--accent); font-weight: 700; }
+  .result { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 12px 36px; margin-top: 10px; }
+  .dims { width: 100%; border-collapse: collapse; margin: 16px 0; }
+  .dims th, .dims td { padding: 3px 0; font-weight: 400; text-align: left; white-space: nowrap; }
+  .dims td:last-child { text-align: right; }
+  .dims td:nth-child(2) { width: 100%; padding: 0 14px; }
+  .meter { display: block; height: 12px; background: repeating-linear-gradient(90deg, var(--muted) 0 8px, transparent 8px 10px); }
+  tr.on .meter { background-image: repeating-linear-gradient(90deg, var(--accent) 0 8px, transparent 8px 10px); }
+  .map { width: 100%; height: auto; display: block; border: 1px solid var(--line); background: var(--bg); shape-rendering: crispEdges; }
+  .map text { font: 12px var(--mono); fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+  .map .dim { fill: var(--muted); }
+  .map .axis { fill: var(--line); }
+  .a { fill: var(--accent); } .b { fill: var(--second); }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; color: var(--muted); font-size: 13px; }
+  .key svg { width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; shape-rendering: crispEdges; }
+  @media (prefers-reduced-motion: no-preference) {
+    .map .pt { animation: appear 0.24s steps(3) both; animation-delay: calc(var(--k) * 9ms); }
+    @keyframes appear { from { opacity: 0; transform: translateY(-24px); } }
   }
-  body:not(.pca):not(.mfa) .has-scale, body:not(.ca) .only-ca, body:not(.mfa) .only-mfa, body.pca .no-pca, body.ca .no-ca, body.mca .no-mca, [hidden] { display: none !important; }
+  .prompt { display: flex; align-items: center; border-top: 1px solid var(--line); padding: 0 20px; }
+  .prompt label { margin-right: 1ch; }
+  .prompt:focus-within { box-shadow: inset 0 0 0 1px var(--accent); }
+  .prompt input { flex: 1; min-width: 0; border: 0; outline: 0 !important; background: none; color: var(--ink); font: inherit; font-size: 16px; padding: 13px 0; caret-color: var(--accent); caret-shape: block; }
+  .prompt input::placeholder { color: var(--muted); opacity: 1; }
+  .try { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--line); }
+  .try .btn { padding: 5px 12px; background: var(--raised); }
+
+  .block { padding: 96px 0 0; }
+  .methods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+  .method { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 0 24px; padding: 28px; background: var(--surface); }
+  .method > svg { width: 72px; height: 72px; shape-rendering: crispEdges; }
+  .badge { display: inline-block; margin-bottom: 12px; padding: 5px 6px 3px; border: 1px solid var(--accent); color: var(--accent); font: 10px/1.2 var(--pixel); }
+  .method .btn { margin-top: 18px; padding: 6px 12px; background: var(--raised); }
+
+  .install { margin: 0; border: 1px solid var(--line); background: var(--surface); }
+  .install > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); padding: 16px 28px; }
+  .install > div + div { border-top: 1px solid var(--line); }
+  .install dt { color: var(--muted); }
+  .install dd { margin: 0; overflow-wrap: anywhere; }
+  .install code { user-select: all; }
+
+  .rigor { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+  footer { margin-top: 96px; border-top: 1px solid var(--line); background: var(--bg); }
+  footer .wrap { padding-block: 24px; color: var(--muted); }
+
+  @media (max-width: 760px) {
+    .wrap { padding: 0 16px; }
+    .top nav { gap: 16px; }
+    .top .wrap { flex-wrap: wrap; gap: 4px 16px; padding-block: 12px; }
+    .top nav { order: 1; width: 100%; margin: 0; }
+    .top .lang { margin-left: auto; }
+    .hero { padding: 44px 0 32px; }
+    .screen { height: 560px; padding: 16px; }
+    .result, .methods, .rigor { grid-template-columns: minmax(0, 1fr); }
+    .prompt, .try { padding-inline: 16px; }
+    .method { grid-template-columns: 48px minmax(0, 1fr); gap: 0 18px; padding: 22px 16px; }
+    .method > svg { width: 48px; height: 48px; }
+    .install > div { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
+    .block { padding-top: 64px; }
+  }
 </style>
 </head>
 <body>
-<header class="bar">
-  <a class="brand" href="https://github.com/HinBenjamin/facto-rs">facto-rs</a>
-  <div class="methods" role="group" data-i18n-label="analysis">
-    <button type="button" data-method="pca" data-i18n="pca"></button>
-    <button type="button" data-method="ca" data-i18n="ca"></button>
-    <button type="button" data-method="mca" data-i18n="mca"></button>
-    <button type="button" data-method="mfa" data-i18n="mfa"></button>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./">facto-rs</a>
+    <nav data-i18n-label="nav" aria-label="Main">
+      <a href="#methods" data-i18n="navMethods">Methods</a>
+      <a href="#install" data-i18n="navInstall">Install</a>
+      <a href="https://github.com/HinBenjamin/facto-rs">GitHub</a>
+    </nav>
+    <span class="lang" role="group" aria-label="Language / Langue">
+      <button type="button" data-lang="en">EN</button><button type="button" data-lang="fr">FR</button>
+    </span>
   </div>
-  <span class="status"><span data-i18n="computedIn"></span> <span id="timing">–</span></span>
-  <span class="lang" role="group" aria-label="Language / Langue">
-    <button type="button" data-lang="en">EN</button><button type="button" data-lang="fr">FR</button>
-  </span>
 </header>
 
-<div class="shell">
-  <aside>
-    <section aria-labelledby="data-title">
-      <h2 id="data-title" data-i18n="yourData"></h2>
-      <div class="source">
-        <label class="file primary"><span data-i18n="upload"></span><input type="file" id="file" accept=".csv,.tsv,.txt"></label>
-        <select id="example" data-i18n-label="examples">
-          <option value="" data-i18n="examples"></option>
-          <option value="decathlon" data-i18n="exDecathlon"></option>
-          <option value="poison" data-i18n="exPoison"></option>
-          <option value="children" data-i18n="exChildren"></option>
-          <option value="wine" data-i18n="exWine"></option>
-        </select>
-        <details>
-          <summary data-i18n="editCsv"></summary>
-          <label class="sr-only" for="csv" data-i18n="csvLabel"></label>
-          <textarea id="csv" spellcheck="false"></textarea>
-          <p class="hint" data-i18n="hint"></p>
-          <button id="run" data-i18n="analyse"></button>
-        </details>
-        <p class="hint" data-i18n="privacy"></p>
-      </div>
-    </section>
-
-    <section class="no-mca" aria-labelledby="settings-title">
-      <h2 id="settings-title" data-i18n="settings"></h2>
-      <div class="opts has-scale">
-        <label class="check"><input type="checkbox" id="scale" checked> <span data-i18n="scale"></span></label>
-      </div>
-      <div class="opts only-mfa">
-        <span class="hint" data-i18n="groupNames"></span>
-        <div id="group-names" class="opts"></div>
-      </div>
-      <div class="opts only-ca">
-        <label><span data-i18n="caSource"></span>
-          <select id="ca-source">
-            <option value="table" data-i18n="caTable"></option>
-            <option value="cross" data-i18n="caCross"></option>
-          </select>
-        </label>
-        <details id="ca-rows-box">
-          <summary id="ca-rows-title"></summary>
-          <div id="ca-rows" class="opts"></div>
-        </details>
-        <div id="ca-cross" class="opts">
-          <label><span data-i18n="rows"></span> <select id="ca-row"></select></label>
-          <label><span data-i18n="columns"></span> <select id="ca-col"></select></label>
-        </div>
-      </div>
-    </section>
-
-    <section aria-labelledby="summary-title">
-      <h2 id="summary-title" data-i18n="summary"></h2>
-      <dl class="stats">
-        <div><dt id="stat1k"></dt><dd id="stat1">–</dd></div>
-        <div><dt id="stat2k"></dt><dd id="stat2">–</dd></div>
-      </dl>
-    </section>
-
-    <section aria-labelledby="variance-title">
-      <h2 id="variance-title" data-i18n="variance"></h2>
-      <div class="scree" id="scree"></div>
-      <div class="exports"><button id="export-eig" data-i18n="exportEig"></button></div>
-    </section>
-  </aside>
-
-  <main>
-    <div class="intro">
-      <h1 id="method-title"></h1>
-      <p class="hint" id="method-hint"></p>
-      <nav class="jump" data-i18n-label="contents">
-        <a href="#map-title" data-i18n="plots"></a>
-        <a href="#details-title" data-i18n="details"></a>
-        <a href="#vars-title" data-i18n="variables"></a>
-        <a href="#data-table-title" data-i18n="dataTable"></a>
-      </nav>
-      <div class="error" id="error" role="alert"></div>
+<main class="wrap">
+  <section class="hero">
+    <h1 data-i18n="title">Factor analysis for Rust, Python, R and the browser</h1>
+    <p class="soft" data-i18n="lead">PCA, CA, MCA and MFA from a single Rust core. The terminal below runs the library itself, compiled to WebAssembly, on example data.</p>
+    <div class="actions">
+      <a class="btn primary" href="studio.html" data-i18n="openStudio">Analyse your data in the studio</a>
+      <a class="btn" href="#install" data-i18n="installLib">Install the library</a>
     </div>
+  </section>
 
-    <div id="results">
-      <div class="plots">
-        <section aria-labelledby="map-title">
-          <h2 id="map-title"></h2>
-          <div class="toolbar">
-            <label><span data-i18n="horizontal"></span> <select id="dimx"></select></label>
-            <label><span data-i18n="vertical"></span> <select id="dimy"></select></label>
-            <label class="no-ca"><span data-i18n="colourBy"></span> <select id="colour"></select></label>
-            <label class="check no-pca"><input type="checkbox" id="show-a" checked><span class="dot rows"></span><span id="toggle-a"></span></label>
-            <label class="check no-pca"><input type="checkbox" id="show-b" checked><span class="dot cols"></span><span id="toggle-b"></span></label>
-            <label class="check only-mfa"><input type="checkbox" id="show-partial"><span data-i18n="partial"></span></label>
-            <span class="exports push"><button id="export-svg">SVG</button><button id="export-png">PNG</button></span>
-          </div>
-          <div class="plot">
-            <svg id="map" viewBox="0 0 760 560" role="group" aria-labelledby="map-title"></svg>
-            <div class="tip" id="tip"></div>
-          </div>
-          <p class="hint legend" id="legend"></p>
-        </section>
-
-        <section id="circle-card" aria-labelledby="circle-title" hidden>
-          <h2 id="circle-title" data-i18n="circle"></h2>
-          <div class="toolbar">
-            <span class="hint" data-i18n="circleHint"></span>
-            <span class="exports push"><button id="export-circle-svg">SVG</button><button id="export-circle-png">PNG</button></span>
-          </div>
-          <div class="plot">
-            <svg id="circle" viewBox="0 0 760 560" role="group" aria-labelledby="circle-title"></svg>
-            <div class="tip" id="circle-tip"></div>
-          </div>
-        </section>
-
-        <section id="groups-card" aria-labelledby="groups-title" hidden>
-          <h2 id="groups-title" data-i18n="groups"></h2>
-          <div class="toolbar">
-            <span class="hint" data-i18n="groupsHint"></span>
-            <span class="exports push"><button id="export-groups-svg">SVG</button><button id="export-groups-png">PNG</button></span>
-          </div>
-          <div class="plot square">
-            <svg id="groups" viewBox="0 0 560 560" role="group" aria-labelledby="groups-title"></svg>
-            <div class="tip" id="groups-tip"></div>
-          </div>
-        </section>
-
-        <section id="axes-card" aria-labelledby="axes-title" hidden>
-          <h2 id="axes-title" data-i18n="axes"></h2>
-          <div class="toolbar">
-            <span class="hint" data-i18n="axesHint"></span>
-            <span class="exports push"><button id="export-axes-svg">SVG</button><button id="export-axes-png">PNG</button></span>
-          </div>
-          <div class="plot">
-            <svg id="axes" viewBox="0 0 760 560" role="group" aria-labelledby="axes-title"></svg>
-            <div class="tip" id="axes-tip"></div>
-          </div>
-        </section>
-      </div>
-
-      <section aria-labelledby="details-title">
-        <h2 id="details-title" data-i18n="details"></h2>
-        <div class="toolbar">
-          <div class="tabs" role="tablist">
-            <button role="tab" id="tab-a" aria-selected="true"></button>
-            <button role="tab" id="tab-b" aria-selected="false"></button>
-            <button role="tab" id="tab-g" aria-selected="false" data-i18n="groups" hidden></button>
-          </div>
-          <span class="exports push"><button id="export-results" data-i18n="exportResults"></button></span>
-        </div>
-        <div class="table-wrap tall" id="details"></div>
-        <div id="rv"></div>
-      </section>
+  <section class="terminal" id="terminal" data-i18n-label="terminal" aria-label="Terminal">
+    <div class="title"><i></i><i></i><i></i><span data-i18n="windowTitle">facto-rs in WebAssembly</span></div>
+    <div class="screen" id="screen" role="log" tabindex="0" data-i18n-label="output" aria-label="Terminal output"></div>
+    <form class="prompt" id="prompt">
+      <label for="command"><span class="sr-only" data-i18n="commandLabel">Command</span></label>
+      <input id="command" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-placeholder="placeholder" placeholder="type a command, or help">
+    </form>
+    <div class="try">
+      <button class="btn" type="button" data-run="pca decathlon">pca decathlon</button>
+      <button class="btn" type="button" data-run="ca children">ca children</button>
+      <button class="btn" type="button" data-run="mca poison">mca poison</button>
+      <button class="btn" type="button" data-run="mfa wine">mfa wine</button>
     </div>
+  </section>
 
-    <section aria-labelledby="vars-title">
-      <h2 id="vars-title" data-i18n="variables"></h2>
-      <p class="hint vars-hint" id="vars-hint"></p>
-      <div class="table-wrap" id="vars"></div>
-    </section>
+  <section class="block" id="methods">
+    <h2 data-i18n="methodsTitle">Four methods, one for each kind of table</h2>
+    <div class="methods">
+      <article class="method">
+        <svg data-sprite="pca" aria-hidden="true"></svg>
+        <div>
+          <span class="badge" data-i18n="pca">PCA</span>
+          <h3 data-i18n="pcaName">Principal component analysis</h3>
+          <p class="soft" data-i18n="pcaText">For numeric measurements: which individuals are alike, and which variables move together.</p>
+          <button class="btn" type="button" data-run="pca decathlon" data-i18n="pcaRun">Run it on 41 decathlon results</button>
+        </div>
+      </article>
+      <article class="method">
+        <svg data-sprite="ca" aria-hidden="true"></svg>
+        <div>
+          <span class="badge" data-i18n="ca">CA</span>
+          <h3 data-i18n="caName">Correspondence analysis</h3>
+          <p class="soft" data-i18n="caText">For a table of counts: which rows and which columns go together more than expected.</p>
+          <button class="btn" type="button" data-run="ca children" data-i18n="caRun">Run it on survey answers</button>
+        </div>
+      </article>
+      <article class="method">
+        <svg data-sprite="mca" aria-hidden="true"></svg>
+        <div>
+          <span class="badge" data-i18n="mca">MCA</span>
+          <h3 data-i18n="mcaName">Multiple correspondence analysis</h3>
+          <p class="soft" data-i18n="mcaText">For qualitative variables, such as a questionnaire: which answers are given by the same people.</p>
+          <button class="btn" type="button" data-run="mca poison" data-i18n="mcaRun">Run it on a food poisoning survey</button>
+        </div>
+      </article>
+      <article class="method">
+        <svg data-sprite="mfa" aria-hidden="true"></svg>
+        <div>
+          <span class="badge" data-i18n="mfa">MFA</span>
+          <h3 data-i18n="mfaName">Multiple factor analysis</h3>
+          <p class="soft" data-i18n="mfaText">For variables arranged in groups: what the groups have in common, with a balanced weight for each.</p>
+          <button class="btn" type="button" data-run="mfa wine" data-i18n="mfaRun">Run it on 21 Loire wines</button>
+        </div>
+      </article>
+    </div>
+  </section>
 
-    <section aria-labelledby="data-table-title">
-      <h2 id="data-table-title" data-i18n="dataTable"></h2>
-      <div class="table-wrap tall" id="data-table"></div>
-    </section>
+  <section class="block" id="install">
+    <h2 data-i18n="installTitle">Install the library</h2>
+    <dl class="install">
+      <div><dt>Python</dt><dd><code>pip install facto-rust</code></dd></div>
+      <div><dt>Rust</dt><dd><code>cargo add facto-rs nalgebra</code></dd></div>
+      <div><dt>R</dt><dd><code>remotes::install_github("HinBenjamin/facto-rs", subdir = "r")</code></dd></div>
+    </dl>
+  </section>
 
-    <footer>
-      <p class="hint" data-i18n="conventions"></p>
-      <p class="hint"><a href="https://github.com/HinBenjamin/facto-rs" data-i18n="github"></a></p>
-      <p class="hint"><a href="https://github.com/HinBenjamin/facto-rs/blob/main/METHODS.md" data-i18n="formulas"></a></p>
-    </footer>
-  </main>
-</div>
-<script type="module" src="app.js"></script>
+  <section class="block">
+    <h2 data-i18n="rigorTitle">Results you can recompute</h2>
+    <div class="rigor">
+      <div>
+        <h3 data-i18n="formulasTitle">Every formula is written down</h3>
+        <p class="soft" data-i18n="formulasText">From the data to each result, step by step.</p>
+        <p><a href="https://github.com/HinBenjamin/facto-rs/blob/main/METHODS.md" data-i18n="formulasLink">Read how each method is computed</a></p>
+      </div>
+      <div>
+        <h3 data-i18n="testsTitle">Checked against reference values</h3>
+        <p class="soft" data-i18n="testsText">The four methods are tested to a tolerance of 1e-8.</p>
+        <p><a href="https://github.com/HinBenjamin/facto-rs#validation" data-i18n="testsLink">See what is checked</a></p>
+      </div>
+      <div>
+        <h3 data-i18n="privacyTitle">Your data stays with you</h3>
+        <p class="soft" data-i18n="privacyText">The studio computes in your browser. Your file is never uploaded.</p>
+        <p><a href="studio.html" data-i18n="privacyLink">Open the studio</a></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap" data-i18n="footer">MIT licence. Benjamin HIN.</div></footer>
+<script type="module" src="landing.js"></script>
 </body>
 </html>

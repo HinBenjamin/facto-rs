@@ -49,6 +49,9 @@ jobs:
         with:
           working-directory: r
           args: 'c("--no-manual")'
+        env:
+          # Rust's standard library refers to exit() and abort(): a note, not a warning.
+          _R_CHECK_COMPILED_CODE_USE_OBJECTS_SYMBOL_TABLES_: "false"
 
   wasm:
     runs-on: ubuntu-latest

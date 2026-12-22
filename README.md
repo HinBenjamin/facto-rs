@@ -8,7 +8,7 @@ multiple factor analysis (MFA), from a single Rust core.
 
 ## Studio
 
-**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** runs the library in your browser, compiled to WebAssembly (210 KB).
+**[hinbenjamin.github.io/facto-rs](https://hinbenjamin.github.io/facto-rs/)** runs the library in your browser, compiled to WebAssembly (140 KB to download).
 Import a CSV file, choose the role of each variable, and read the factor maps,
 the correlation circle, the contributions and the cos². Plots export to SVG and
 PNG, results to CSV. The interface is in English and French, and your data never
@@ -40,6 +40,9 @@ contributions and cos²; prince is timed on `fit`, coordinates and cos². On sma
 tables most of prince's time is pandas overhead; on very large ones both spend
 their time in the same matrix products and the gap narrows. Reproduce with
 `python benches/bench.py`.
+
+Time depends mostly on the smaller side of the table: 1 000 000 × 20 takes about 0.5 s,
+3 000 × 3 000 about 4 s.
 
 ## Methods
 

@@ -166,3 +166,5 @@ methods.
   qualitative variables.
 - It gives neither confidence ellipses, nor clustering, nor automatic interpretation.
 - The Python, R and Rust packages draw no plots; the studio does.
+- It does not survive a `fork` of the process after a large analysis, because it uses
+  threads. With Python's `multiprocessing`, choose the `spawn` or `forkserver` method.

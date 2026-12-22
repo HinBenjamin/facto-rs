@@ -3,7 +3,8 @@
 //! Correspondence analysis ([`ca`]), principal component analysis ([`pca`]),
 //! multiple correspondence analysis ([`mca`]) and multiple factor analysis ([`mfa`]).
 
-use nalgebra::{DMatrix, DVector, SymmetricEigen};
+use faer::linalg::solvers::SelfAdjointEigen;
+use nalgebra::{DMatrix, DVector};
 
 /// Result of a correspondence analysis.
 ///
@@ -73,7 +74,7 @@ pub fn ca_with(
     });
     let k = (n_rows - 1).min(n_cols - 1);
     let ncp = ncp.min(k);
-    let (eig, left, right) = axes(&s, ncp);
+    let (eig, left, right) = axes(&s, ncp)?;
     let row_coord = DMatrix::from_fn(n_rows, ncp, |i, d| left[(i, d)] / r[i].sqrt());
     let col_coord = DMatrix::from_fn(n_cols, ncp, |j, d| right[(j, d)] / c[j].sqrt());
     let eig = eig.rows(0, k).into_owned();
@@ -185,7 +186,7 @@ pub fn pca_with(data: &DMatrix<f64>, scale: bool, ncp: usize, sup: Supplementary
     let y = &z / nf.sqrt();
     let k = (n - 1).min(p);
     let ncp = ncp.min(k);
-    let (eig, left, var_coord) = axes(&y, ncp);
+    let (eig, left, var_coord) = axes(&y, ncp)?;
     let ind_coord = left * nf.sqrt();
     let eig = eig.rows(0, k).into_owned();
 
@@ -458,7 +459,7 @@ pub fn mfa_with(groups: &[Group], ncp: usize, sup: Supplementary) -> Result<Mfa,
                 z
             }
         };
-        let (own, scores, _) = axes(&block, ncp.min(n - 1).min(block.ncols()));
+        let (own, scores, _) = axes(&block, ncp.min(n - 1).min(block.ncols()))?;
         // Past the group's rank, eigenvalues are rounding errors and their axes mean nothing.
         for (d, col) in scores.column_iter().enumerate().take_while(|&(d, _)| own[d] > 1e-12 * own[0]) {
             partial_axes.push((g, d));
@@ -481,7 +482,7 @@ pub fn mfa_with(groups: &[Group], ncp: usize, sup: Supplementary) -> Result<Mfa,
     }
     let k = (n - 1).min(width - n_quali);
     let ncp = ncp.min(k);
-    let (eig, left, right) = axes(&y, ncp);
+    let (eig, left, right) = axes(&y, ncp)?;
     let eig = eig.rows(0, k).into_owned();
     let axis_cor = DMatrix::from_fn(axis_scores.len(), ncp, |a, d| axis_scores[a].dot(&left.column(d)) / eig[d].sqrt());
     let axis_contrib = DMatrix::from_fn(axis_scores.len(), ncp, |a, d| 100.0 * axis_weight[a] * axis_cor[(a, d)].powi(2) / eig[d]);
@@ -709,12 +710,15 @@ fn quali_sup(
     Ok(QualiSup { categories, coord, cos2, v_test, eta2 })
 }
 
+/// Eigenvalues, then the two sides of the decomposition: see [`axes`].
+type Axes = (DVector<f64>, DMatrix<f64>, DMatrix<f64>);
+
 /// Singular value decomposition `s = u·√eig·vᵀ`: every eigenvalue, largest first,
 /// then the first `ncp` columns of `u·√eig` (rows of `s`) and `v·√eig` (its columns).
 ///
 /// nalgebra's SVD gives singular vectors accurate to only ~1e-7 here, while the
 /// symmetric eigendecomposition of the small Gram matrix is accurate to ~1e-16.
-fn axes(s: &DMatrix<f64>, ncp: usize) -> (DVector<f64>, DMatrix<f64>, DMatrix<f64>) {
+fn axes(s: &DMatrix<f64>, ncp: usize) -> Result<Axes, String> {
     let scale = |mut m: DMatrix<f64>, eig: &DVector<f64>| {
         for (d, mut col) in m.column_iter_mut().enumerate() {
             col.scale_mut(eig[d].max(0.0).sqrt());
@@ -722,26 +726,30 @@ fn axes(s: &DMatrix<f64>, ncp: usize) -> (DVector<f64>, DMatrix<f64>, DMatrix<f6
         m
     };
     if s.nrows() >= s.ncols() {
-        let (eig, v) = gram_axes(s, ncp);
+        let (eig, v) = gram_axes(s, ncp)?;
         let left = s * &v;
         let right = scale(v, &eig);
-        (eig, left, right)
+        Ok((eig, left, right))
     } else {
-        let (eig, u) = gram_axes(&s.transpose(), ncp);
+        let (eig, u) = gram_axes(&s.transpose(), ncp)?;
         let right = s.transpose() * &u;
         let left = scale(u, &eig);
-        (eig, left, right)
+        Ok((eig, left, right))
     }
 }
 
 /// Eigenvalues of `sᵀs` (largest first, all of them) and its first `ncp` eigenvectors.
-fn gram_axes(s: &DMatrix<f64>, ncp: usize) -> (DVector<f64>, DMatrix<f64>) {
-    let e = SymmetricEigen::new(s.transpose() * s);
-    let mut order: Vec<usize> = (0..e.eigenvalues.len()).collect();
-    order.sort_by(|&a, &b| e.eigenvalues[b].total_cmp(&e.eigenvalues[a]));
-    let eig = DVector::from_iterator(order.len(), order.iter().map(|&d| e.eigenvalues[d]));
-    let vectors = DMatrix::from_fn(s.ncols(), ncp, |j, d| e.eigenvectors[(j, order[d])]);
-    (eig, vectors)
+///
+/// faer is several times faster here than nalgebra's `SymmetricEigen` on large matrices.
+fn gram_axes(s: &DMatrix<f64>, ncp: usize) -> Result<(DVector<f64>, DMatrix<f64>), String> {
+    let k = s.ncols();
+    let gram = s.transpose() * s;
+    let gram = faer::MatRef::from_column_major_slice(gram.as_slice(), k, k);
+    let e = SelfAdjointEigen::new(gram, faer::Side::Lower).map_err(|_| "the decomposition did not converge")?;
+    // faer sorts eigenvalues in ascending order.
+    let eig = DVector::from_fn(k, |d, _| e.S().column_vector()[k - 1 - d]);
+    let vectors = DMatrix::from_fn(k, ncp, |j, d| e.U()[(j, k - 1 - d)]);
+    Ok((eig, vectors))
 }
 
 #[cfg(feature = "python")]

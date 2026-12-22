@@ -328,7 +328,10 @@ ticked, `c` otherwise.
 - **Decomposition.** The library computes the eigenvalues and eigenvectors of the smaller
   of $`S^\top S`$ and $`S S^\top`$, then gets the other side by multiplying by $`S`$. No
   random or iterative approximation of the first dimensions: all the eigenvalues are
-  computed.
+  computed, with the [faer](https://crates.io/crates/faer) library, in Python, R, Rust and
+  the studio alike.
+- **Computing time** depends mostly on the smaller side of the table: when it doubles, that
+  step takes about 8 times longer. Doubling the longer side only doubles the time.
 - **Rank.** If some variables are combinations of others, the last eigenvalues are zero up
   to rounding. Coordinates on those dimensions mean nothing.
 - **Missing values.** Missing numbers are refused. In Python, a missing answer (`None` or
